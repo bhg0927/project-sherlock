@@ -1,9 +1,10 @@
+// level: 난이도 1~5 (멈춘 저택이 기준 3). 첫 화면에 별표로 나온다.
 // 시나리오 목록. 여기 적는 글은 모두에게 보이므로 스포일러를 넣지 않습니다.
 export const scenarios = [
-  { id: 'mansion', packed: true, title: '멈춘 저택', mood: 'dark', tag: '테스트', minutes: '30~40분', players: [1, 6], solo: true,
+  { id: 'mansion', level: 3, packed: true, title: '멈춘 저택', mood: 'dark', tag: '테스트', minutes: '30~40분', players: [1, 6], solo: true,
     blurb: '시계가 멈춘 밤, 네 개의 방에 한 명씩 갇혔다.' },
-  { id: 'cage', packed: true, title: '철창', mood: 'dark', tag: '새 시나리오', minutes: '20~30분', players: [2, 6], solo: false,
+  { id: 'cage', level: 4, packed: true, title: '철창', mood: 'dark', tag: '새 시나리오', minutes: '20~30분', players: [2, 6], solo: false,
     blurb: '지하실의 철창 네 개. 서로 목소리만 들린다.' },
-  { id: 'test-mansion', title: '멈춘 저택', mood: 'dark', tag: '예전 버전', hidden: true, minutes: '10~15분', players: [1, 6], solo: true,
+  { id: 'test-mansion', level: 2, title: '멈춘 저택', mood: 'dark', tag: '예전 버전', hidden: true, minutes: '10~15분', players: [1, 6], solo: true,
     blurb: '시계가 멈춘 밤, 네 개의 방에 한 명씩 갇혔다.' },
 ];
