@@ -39,14 +39,16 @@ export function apply(game, scn, action, now) {
 }
 
 /**
- * 자리 옮기기. 끊긴 사람(whole=true)의 방은 전부, 방을 여러 개 맡은 사람(whole=false)의 방은 하나만 가져온다.
+ * 자리 옮기기. 끊긴 사람(whole=true)의 방은 전부 가져온다.
+ * 접속 중인 사람(whole=false)에게서는 방이 여럿이면 하나를 나눠 받고, 하나뿐이면 같은 방을 함께 쓴다.
  */
 export function claim(game, me, from, whole) {
   const theirs = game?.seats?.[from];
-  if (!theirs || from === me || (!whole && theirs.length < 2)) return null;
+  if (!theirs || from === me) return null;
+  const share = !whole && theirs.length < 2;
   const g = structuredClone(game);
   const take = whole ? theirs : [theirs[theirs.length - 1]];
-  const rest = theirs.filter((s) => !take.includes(s));
+  const rest = share ? theirs : theirs.filter((s) => !take.includes(s));
   g.seats[me] = [...new Set([...(g.seats[me] || []), ...take])];
   if (rest.length) g.seats[from] = rest; else delete g.seats[from];
   g.load = Math.max(...Object.values(g.seats).map((x) => x.length));

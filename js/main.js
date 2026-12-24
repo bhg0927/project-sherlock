@@ -126,7 +126,7 @@ async function lobby() {
 function takeover() {
   const rooms = (ids) => ids.map((id) => scn.stations.find((x) => x.id === id).name).join(', ');
   const seats = Object.entries(game.seats).map(([u, ids]) => ({ u, ids, whole: !players[u]?.online }));
-  app.innerHTML = `<main class="menu"><h1>이미 시작한 방입니다</h1><p>접속이 끊긴 자리를 이어받거나, 방을 여러 개 맡은 사람에게서 하나를 나눠 받을 수 있습니다.</p><p class="err" role="alert"></p>${seats.map((x, i) => `<button class="card" data-i="${i}" ${x.whole || x.ids.length > 1 ? '' : 'disabled'}><b>${esc(players[x.u]?.name || '빈자리')}</b><small>${esc(rooms(x.ids))} · ${x.whole ? '눌러서 이어받기' : x.ids.length > 1 ? '눌러서 방 하나 나눠 받기' : '플레이 중'}</small></button>`).join('')}<button class="btn alt" id="quit">나가기</button></main>`;
+  app.innerHTML = `<main class="menu"><h1>이미 시작한 방입니다</h1><p>끊긴 자리를 이어받거나, 진행 중인 사람과 방을 나눠 쓸 수 있습니다.</p><p class="err" role="alert"></p>${seats.map((x, i) => `<button class="card" data-i="${i}" ><b>${esc(players[x.u]?.name || '빈자리')}</b><small>${esc(rooms(x.ids))} · ${x.whole ? '눌러서 이어받기' : x.ids.length > 1 ? '눌러서 방 하나 나눠 받기' : '눌러서 같은 방에 함께 들어가기'}</small></button>`).join('')}<button class="btn alt" id="quit">나가기</button></main>`;
   $('#quit').onclick = () => leave();
   app.querySelectorAll('[data-i]').forEach((b) => { const x = seats[b.dataset.i]; b.onclick = () => move(x.u, x.whole).catch((e) => { $('.err').textContent = e.message; }); });
 }
@@ -169,6 +169,7 @@ function openGame() {
     if (view !== v) { clearInterval(loop); return; }
     const t = Math.max(0, Math.floor(((game.done || net.now()) - game.t0) / 1000));
     $('.time').textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+    if (!v.showing && v.queue.length && !$('.sheet')) nextEvent();
     if (!v.ended && (scn.live(cur()) || v.animUntil > Date.now())) paint();
     if (!v.showing && !$('.sheet') && Date.now() - v.idle > 70000) { v.idle = Date.now(); const xs = scn.ambient(cur()); if (xs?.length && !game.done) say(xs[Math.floor(Math.random() * xs.length)]); }
   }, 250);
@@ -249,13 +250,18 @@ function bindScene(svg) {
 
 // ── 상황 변화 알림 ─────────────────────────
 function receive() {
-  const v = view;
+  const v = view, stage = scn.stage(game.s);
+  // 단계가 넘어가면 확대 화면을 닫아 방의 변화를 보게 한다
+  if (v.stage !== undefined && v.stage !== stage) v.focus = null;
+  v.stage = stage;
   for (const e of game.ev) if (e.n > v.seen) { v.seen = e.n; if (e.to === 'all' || v.mine.includes(e.to)) v.queue.push(e); }
   paint();
   if (!v.showing) nextEvent();
 }
 function nextEvent() {
   const v = view; if (!v) return;
+  // 힌트나 메뉴를 보는 동안에는 알림을 미뤄 둔다
+  if (v.queue.length && $('.sheet')) { v.showing = false; $('.event').classList.remove('on'); return; }
   const e = v.queue.shift(), el = $('.event');
   if (!e) { v.showing = false; el.classList.remove('on'); paint(); if (game.done && !v.ended) finish(); return; }
   v.showing = true; v.idle = Date.now();
@@ -297,10 +303,17 @@ function hintSheet() {
   };
   draw();
 }
+function logSheet() {
+  const waiting = new Set(view.queue.map((e) => e.n)); // 아직 안 뜬 알림은 미리 보여주지 않는다
+  const xs = game.ev.filter((e) => (e.to === 'all' || view.mine.includes(e.to)) && !waiting.has(e.n)).slice(-25).reverse();
+  const d = sheet(`<h2>지난 일</h2>${xs.length ? xs.map((e) => `<p class="note">${e.to !== 'all' && view.mine.length > 1 ? `<b>${esc(view.name(e.to))}</b> ` : ''}${esc(e.text)}</p>`).join('') : '<p class="muted">아직 아무 일도 일어나지 않았습니다.</p>'}<button class="btn" id="close">닫기</button>`);
+  $('#close', d).onclick = () => d.remove();
+}
 function menuSheet() {
   const gone = net.code ? Object.keys(game.seats).filter((u) => u !== me && !players[u]?.online) : [];
-  const d = sheet(`<h2>메뉴</h2>${net.code ? `<p>방 코드 <b>${esc(net.code)}</b></p><p class="muted">화면이 꺼지거나 창을 닫아도 같은 링크로 돌아오면 이어집니다.</p>` : '<p class="muted">진행 상황은 이 기기에 저장됩니다.</p>'}<p>물건을 눌러 살펴보고, 상단에 방 이름이 여러 개면 눌러서 이동합니다. 어두울 때는 손가락을 끌어 비춥니다.</p>${gone.map((u, i) => `<button class="btn alt" data-g="${i}">접속이 끊긴 ${esc(players[u]?.name || '참가자')} 님의 방 넘겨받기</button>`).join('')}<button class="btn" id="close">게임으로 돌아가기</button><button class="btn alt" id="quit">첫 화면으로 나가기</button>`);
+  const d = sheet(`<h2>메뉴</h2>${net.code ? `<p>방 코드 <b>${esc(net.code)}</b></p><p class="muted">화면이 꺼지거나 창을 닫아도 같은 링크로 돌아오면 이어집니다.</p>` : '<p class="muted">진행 상황은 이 기기에 저장됩니다.</p>'}<p>물건을 눌러 살펴보고, 상단에 방 이름이 여러 개면 눌러서 이동합니다. 어두울 때는 손가락을 끌어 비춥니다.</p>${gone.map((u, i) => `<button class="btn alt" data-g="${i}">접속이 끊긴 ${esc(players[u]?.name || '참가자')} 님의 방 넘겨받기</button>`).join('')}<button class="btn alt" id="log">지난 일 다시 보기</button><button class="btn" id="close">게임으로 돌아가기</button><button class="btn alt" id="quit">첫 화면으로 나가기</button>`);
   $('#close', d).onclick = () => d.remove();
+  $('#log', d).onclick = logSheet;
   d.querySelectorAll('[data-g]').forEach((b) => { b.onclick = () => { b.disabled = true; move(gone[b.dataset.g], true).catch(() => { b.disabled = false; }); }; });
   $('#quit', d).onclick = () => leave();
 }

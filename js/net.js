@@ -77,6 +77,8 @@ export class FirebaseNet {
       await fb.onDisconnect(this.at(`players/${uid}/online`)).set(false);
       await fb.set(this.at(`players/${uid}/online`), true);
     }));
+    // 와이파이↔데이터 전환 뒤 옛 연결이 늦게 끊기며 '오프라인'으로 덮어쓰는 것을 되돌린다
+    this.offs.push(fb.onValue(this.at(`players/${uid}/online`), (s) => { if (s.val() === false && this.online) fb.set(this.at(`players/${uid}/online`), true).catch(() => {}); }));
   }
   close() {
     this.offs.forEach((f) => f()); this.offs = [];

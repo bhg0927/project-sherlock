@@ -43,7 +43,7 @@ const assert = require('node:assert/strict');
   await C.context().close(); await A.waitForTimeout(300); await calm(A);
   await A.click('#menu'); await A.click('[data-g]'); await A.waitForSelector('.tabs button:nth-child(2)');
   const C2 = await open(`${base}?r=${code}`); await C2.fill('#name', '대타'); await C2.click('#join');
-  await C2.locator('.card:not([disabled])').click(); await A.waitForSelector('.tabs', { state: 'hidden' }); await C2.waitForSelector('.where:has-text("온실")');
+  await C2.locator('.card', { hasText: '나눠 받기' }).click(); await A.waitForSelector('.tabs', { state: 'hidden' }); await C2.waitForSelector('.where:has-text("온실")');
   while (await C2.locator('.story button').count()) await C2.click('.story button');
   await tap(B, 'cabinet'); for (const q of s.seq) await tap(B, `glass:${s.map[q]}`);
   await until((x) => x.s.stage === 3); await D.waitForTimeout(300); for (const p of [A, B, C2, D]) await calm(p);

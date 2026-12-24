@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { scenarios } from '../scenarios/index.js';
-import { newGame, apply } from '../js/engine.js';
+import { newGame, apply, claim } from '../js/engine.js';
 import { kit, unpack } from '../js/loader.js';
 import { names as sounds } from './sounds.mjs';
 
@@ -47,4 +47,11 @@ test('힌트는 같은 순간 두 번 눌러도 하나만 열린다', async () =
   const g2 = apply(g, scn, h, 1);
   assert.equal(g2.hint[1], 1);
   assert.equal(apply(g2, scn, h, 2), null);
+});
+test('늦게 온 사람은 같은 방을 함께 쓰고, 끊긴 자리는 통째로 이어받는다', () => {
+  const g = { seats: { a: ['A'], b: ['B', 'C'] }, load: 2 };
+  assert.deepEqual(claim(g, 'c', 'a', false).seats, { a: ['A'], b: ['B', 'C'], c: ['A'] });
+  assert.deepEqual(claim(g, 'c', 'b', false).seats, { a: ['A'], b: ['B'], c: ['C'] });
+  assert.deepEqual(claim(g, 'a', 'b', true).seats, { a: ['A', 'B', 'C'] });
+  assert.equal(claim(g, 'a', 'x', true), null);
 });
