@@ -41,7 +41,7 @@ async function home(msg = '') {
   app.innerHTML = `<main class="menu"><div class="hero">${hero()}</div><div><h1>프로젝트 셜록</h1><p class="muted">각자의 폰, 각자의 방. 말로만 단서를 나누는 방탈출.</p></div>
     <p class="err" role="alert">${esc(msg)}</p>
     ${code && canMultiplay() ? `<label>닉네임<input id="name" maxlength="12" autocomplete="nickname" value="${esc(store.get('name') || '')}"></label><button class="btn" id="join">${esc(code)} 방에 들어가기</button><button class="btn alt" id="away">다른 게임 하기</button>` : `
-    <h2>시나리오</h2>${shown.map((s) => `<button class="card" data-s="${s.id}" aria-pressed="${s.id === pick}"><b>${esc(s.title)}</b> <span class="muted">${esc(s.tag || '')}</span><small>${esc(s.blurb)}</small>${s.level ? `<small class="level" role="img" aria-label="난이도 5점 중 ${s.level}점">난이도 <i>${'★'.repeat(s.level)}</i>${'☆'.repeat(5 - s.level)}</small>` : ''}<small>${headcount(s.players)} · ${esc(s.minutes)} · ${s.mood === 'bright' ? '밝은 분위기' : '음산한 분위기'}</small></button>`).join('')}
+    <h2>시나리오</h2>${shown.map((s) => `<button class="card" data-s="${s.id}" aria-pressed="${s.id === pick}"><b>${esc(s.title)}</b> <span class="muted">${esc(s.tag || '')}</span><small>${esc(s.blurb)}</small>${s.level ? `<small class="level" role="img" aria-label="난이도 5점 중 ${s.level}점">난이도 <i>${'★'.repeat(s.level)}</i>${'☆'.repeat(5 - s.level)}</small>` : ''}<small>${headcount(s.players)} · ${esc(s.minutes)} · ${{ bright: '밝은 분위기', mystic: '신비로운 분위기' }[s.mood] || '음산한 분위기'}</small></button>`).join('')}
     ${canMultiplay() ? `<label>닉네임<input id="name" maxlength="12" autocomplete="nickname" value="${esc(store.get('name') || '')}"></label><button class="btn" id="make">함께 할 방 만들기</button>
     <div class="row"><input id="code" maxlength="5" placeholder="방 코드" aria-label="방 코드" autocapitalize="characters" autocomplete="off"><button class="btn alt" id="go">코드로 입장</button></div>` : '<p class="note">함께 하기는 Firebase 연결 후 열립니다. 지금은 혼자 체험만 할 수 있습니다.</p>'}
     <button class="btn ${canMultiplay() ? 'alt' : ''}" id="solo">혼자 체험하기</button>
@@ -104,8 +104,10 @@ async function lobby() {
   if (!$('.lobby')) {
     app.innerHTML = `<main class="menu lobby"><div><p class="muted">${esc(meta.title)}${min === most ? ` · ${most}인용` : ''}</p><h1>모두 모이는 중</h1></div><div class="code">${esc(net.code)}</div><div class="qr"></div>
       <div class="row"><button class="btn alt" id="share">초대 링크 보내기</button></div><h2>참가자 <span id="cnt"></span></h2><ul class="people"></ul>
+      ${scn.wish ? `<h2>${esc(scn.wish.title)}</h2><div class="wishes">${scn.stations.map((x) => `<button class="btn alt" data-w="${x.id}">${esc(x.name)}</button>`).join('')}<button class="btn alt wide" data-w="">${esc(scn.wish.none)}</button></div><p class="muted">${esc(scn.wish.note)}</p>` : ''}
       <p class="note">서로 목소리가 들리는 곳에 모여 주세요. 화면은 보여주지 말고 말로만 설명하는 것이 규칙입니다. 소리를 켜면 더 재미있습니다.</p>
-      <p class="err" role="alert"></p><button class="btn" id="begin">모두 모였으면 시작</button><button class="btn alt" id="quit">나가기</button></main>`;
+      <p class="err" role="alert"></p><button class="btn" id="begin">모두 모였으면 시작</button><button class="btn alt" id="quit">나가기</button>${scn.notice ? `<p class="muted fan">${esc(scn.notice)}</p>` : ''}</main>`;
+    app.querySelectorAll('[data-w]').forEach((b) => { b.onclick = () => { audio.play('page'); net.transact((cur) => (cur.status === 'lobby' ? { ...cur, wish: { ...cur.wish, [me]: b.dataset.w || null } } : null)).catch((e) => { $('.err').textContent = e.message; }); }; });
     $('#share').onclick = async () => {
       if (navigator.share) { try { await navigator.share({ title: '프로젝트 셜록', url }); } catch { /* 공유 취소 */ } return; }
       try { await navigator.clipboard.writeText(url); $('#share').textContent = '링크를 복사했습니다'; } catch { $('.err').textContent = url; }
@@ -116,10 +118,11 @@ async function lobby() {
       if (uids.length > max) { $('.err').textContent = min === most ? `${max}인용 시나리오입니다. ${max}명만 남고 나머지는 나가 주세요.` : `최대 ${max}명까지 할 수 있습니다.`; return; }
       if (uids.length < 2) { $('.err').textContent = '두 명 이상 모여야 시작할 수 있습니다.'; return; }
       const seed = newSeed();
-      try { await net.transact((cur) => (cur.status === 'lobby' && uids.length <= max ? newGame(scn, { scenarioId: cur.scenarioId, seed, uids, now: net.now() }) : null)); } catch (e) { $('.err').textContent = `시작하지 못했습니다. ${e.message}`; }
+      try { await net.transact((cur) => (cur.status === 'lobby' && uids.length <= max ? newGame(scn, { scenarioId: cur.scenarioId, seed, uids, now: net.now(), wish: cur.wish }) : null)); } catch (e) { $('.err').textContent = `시작하지 못했습니다. ${e.message}`; }
     };
     import('../vendor/qr.js').then(({ default: qr }) => { const q = qr(0, 'M'); q.addData(url); q.make(); const el = $('.qr'); if (el) el.innerHTML = q.createSvgTag({ scalable: true, margin: 0 }); });
   }
+  app.querySelectorAll('[data-w]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.w === (game.wish?.[me] || '')));
   const on = online();
   $('#cnt').textContent = `${on.length}명`;
   $('.people').innerHTML = on.map(([u, p]) => `<li>${esc(p.name)}${u === me ? ' <span class="muted">나</span>' : ''}</li>`).join('');
@@ -288,7 +291,9 @@ function effect(fx) {
 }
 
 // 도입부와 결말은 자리마다 다를 수 있다
-const pagesOf = (x) => (typeof x === 'function' ? x(game.seats[me]) : x);
+const pagesOf = (x) => (typeof x === 'function' ? x(game.seats[me], { s: game.s, name: players[me]?.name, wish: game.wish?.[me], all: Object.entries(game.seats).map(([u, seats]) => ({ name: players[u]?.name || '참가자', seats })) }) : x);
+// 쪽은 글만 적거나 { svg, title, text, small, sfx, next } 로 그림과 소리를 붙일 수 있다
+const pageHtml = (p) => (typeof p === 'string' ? `<p>${esc(p)}</p>` : `${p.svg || ''}${p.title ? `<h1>${esc(p.title)}</h1>` : ''}<p>${esc(p.text)}</p>${p.small ? `<p class="muted fan">${esc(p.small)}</p>` : ''}`);
 
 // ── 겹쳐 뜨는 화면 ─────────────────────────
 function sheet(html, cls = '') { $('.sheet')?.remove(); const d = document.createElement('div'); d.className = `sheet ${cls}`; d.innerHTML = html; $('.game').append(d); return d; }
@@ -296,7 +301,8 @@ function story(pages, done, cls = '') {
   let i = 0;
   const step = () => {
     if (i >= pages.length) { $('.sheet')?.remove(); done(); return; }
-    const d = sheet(`<p>${esc(pages[i++])}</p><button class="btn alt">${i < pages.length ? '계속' : '시작한다'}</button>`, `story ${cls}`);
+    const p = pages[i++], d = sheet(`${pageHtml(p)}<button class="btn alt">${esc(p.next || (i < pages.length ? '계속' : '시작한다'))}</button>`, `story ${cls}`);
+    if (p.sfx) audio.play(p.sfx);
     $('button', d).onclick = () => { audio.play('page'); step(); };
   };
   step();
@@ -328,7 +334,7 @@ function finish() {
   view.ended = true;
   audio.stopAmbience(); audio.play('success');
   const t = Math.floor((game.done - game.t0) / 1000), h = Object.values(game.hint).reduce((a, b) => a + b, 0);
-  const d = sheet(`${pagesOf(scn.ending).map((p) => `<p>${esc(p)}</p>`).join('')}<h1>탈출 성공</h1><p>${Math.floor(t / 60)}분 ${t % 60}초 · 힌트 ${h}개</p><button class="btn">첫 화면으로</button>`, 'story dawn');
+  const d = sheet(`${pagesOf(scn.ending).map(pageHtml).join('')}<h1>${esc(scn.finale || '탈출 성공')}</h1><p>${Math.floor(t / 60)}분 ${t % 60}초 · 힌트 ${h}개</p><button class="btn">첫 화면으로</button>`, 'story dawn');
   $('button', d).onclick = () => leave();
 }
 

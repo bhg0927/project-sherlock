@@ -83,6 +83,10 @@ const S = {
   scrape: (t) => { for (let i = 0; i < 16; i++) hiss(t + i * 0.11 + Math.random() * 0.04, 0.12, 900 + Math.random() * 900, 0.2, 'bandpass', 7, 0.02); },
   lullaby: (t) => [659, 587, 523, 587, 494, 466].forEach((f, i) => bell(t + i * (0.42 + i * 0.045), f * (1 - i * 0.006), 0.12, 1.5)),
   roll: (t) => { hiss(t, 1.7, 480, 0.3, 'bandpass', 4, 0.2, 260); for (let i = 0; i < 9; i++) tone(t + i * (0.12 + i * 0.009), 190 - i * 6, 0.05, 0.16, 'triangle'); },
+  sparkle: (t) => [1319, 1568, 1976, 2349, 2637, 3136].forEach((f, i) => bell(t + i * 0.07 + Math.random() * 0.02, f, 0.07, 1.1)),
+  bubble: (t) => { for (let i = 0; i < 9; i++) tone(t + i * 0.1 + Math.random() * 0.05, 180 + Math.random() * 160, 0.08, 0.2, 'sine', 420 + Math.random() * 260); },
+  hoot: (t) => { tone(t, 390, 0.22, 0.25, 'sine', 350, 0.05); tone(t + 0.4, 400, 0.12, 0.2, 'sine', 380, 0.03); tone(t + 0.58, 395, 0.5, 0.28, 'sine', 330, 0.06); },
+  flame: (t) => { hiss(t, 1.1, 500, 0.5, 'bandpass', 0.8, 0.15, 1400); for (let i = 0; i < 9; i++) hiss(t + 0.3 + Math.random() * 1.2, 0.03, 2600 + Math.random() * 2000, 0.25, 'bandpass', 5); },
   unlock: (t) => { S.click(t); S.click(t + 0.16); tone(t + 0.3, 110, 0.18, 0.5); },
 };
 export const names = Object.keys(S);
@@ -104,6 +108,14 @@ export function ambience(mood) {
     f.type = 'bandpass'; f.frequency.value = 900; ng.gain.value = 0.012; lfo(ng.gain, 0.12, 0.008);
     const scale = [392, 440, 494, 587, 659, 784];
     timer = setInterval(() => { if (Math.random() < 0.55) note(scale[Math.floor(Math.random() * 6)] / 2, true); else if (Math.random() < 0.3) play('bird'); }, 2600);
+  } else if (mood === 'mystic') {
+    // 낮게 깔린 화음 위로 종소리가 두세 음씩 흩어진다
+    f.type = 'lowpass'; f.frequency.value = 520; ng.gain.value = 0.03; lfo(f.frequency, 0.06, 220);
+    lfo(osc(73.4, 0.05, 'sine').gain, 0.05, 0.025);
+    lfo(osc(110, 0.028, 'triangle').gain, 0.071, 0.016);
+    lfo(osc(174.6, 0.012, 'triangle').gain, 0.043, 0.01);
+    const scale = [587, 659, 698, 880, 932, 1175, 1319];
+    timer = setInterval(() => { if (Math.random() < 0.5) { const n = 1 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) bell(T() + 0.02 + i * 0.34, scale[Math.floor(Math.random() * 7)], 0.055, 2.2); } }, 4200);
   } else {
     f.type = 'lowpass'; f.frequency.value = 380; ng.gain.value = 0.05; lfo(f.frequency, 0.07, 180);
     lfo(osc(55, 0.07, 'sine').gain, 0.05, 0.03);

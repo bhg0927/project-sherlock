@@ -14,7 +14,7 @@ for (const m of scenarios.filter((x) => x.packed)) test(`${m.id} 무작위 조�
   for (let seed = 1; seed <= 6; seed++) {
     const base = newGame(scn, { scenarioId: m.id, seed, uids: ['a', 'b', 'c', 'd'].slice(0, m.players[1]), now: 1.8e12 });
     const starts = [base]; let g = base, now = 1.8e12;
-    for (const [st, type, data] of scn.walkthrough(base.s)) { g = apply(g, scn, { type, st, data }, (now += 500)) || g; starts.push(g); }
+    for (const [st, type, data, wait = 0] of scn.walkthrough(base.s, base.load)) { g = apply(g, scn, { type, st, data }, (now += 500 + wait)) || g; starts.push(g); }
     const r = rng(seed * 31);
     for (const s0 of starts) {
       let cur = s0; const st = r.pick(scn.stations).id, ui = {}; let focus = null, t = 1.8e12 + 1e6;

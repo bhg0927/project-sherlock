@@ -3,15 +3,24 @@ import { rng } from './rng.js';
 
 export const MAX_PLAYERS = 6;
 
-export function newGame(scn, { scenarioId, seed, uids, now }) {
-  const layout = scn.layout(uids.length);
+/** wish: 대기실에서 고른 희망 자리 { uid: 자리 id }. 겹치면 추첨하고, 못 들어간 사람은 남은 자리에 앉는다 */
+export function newGame(scn, { scenarioId, seed, uids, now, wish = {} }) {
+  const want = Object.fromEntries(uids.filter((u) => scn.wish && scn.stations.some((x) => x.id === wish[u])).map((u) => [u, wish[u]]));
+  const layout = scn.layout(uids.length, Object.values(want));
   if (layout.length !== uids.length) throw new Error('layout size mismatch');
   const order = rng(seed ^ 0x5bd1e995).shuffle(uids);
-  const seats = {};
-  order.forEach((u, i) => { seats[u] = layout[i]; });
+  const seats = {}, free = [...layout];
+  for (const u of order) {
+    const i = want[u] ? free.findIndex((x) => x.includes(want[u])) : -1;
+    if (i < 0) continue;
+    // 방을 둘 이상 맡으면 바라던 방을 먼저 보여 준다
+    const [x] = free.splice(i, 1); seats[u] = [want[u], ...x.filter((q) => q !== want[u])];
+  }
+  for (const u of order) if (!seats[u]) seats[u] = free.shift();
   return {
     v: 1, status: 'playing', scenarioId, seed, seats, t0: now, done: 0,
     load: Math.max(...layout.map((l) => l.length)),
+    ...(scn.wish ? { wish: want } : {}),
     s: scn.init(seed), seq: 0, ev: [], hint: {},
   };
 }

@@ -23,14 +23,14 @@ for (const m of scenarios) test(m.id, async () => {
     assert.ok([...need].every((s) => held.has(s) && ids.includes(s)), `${n}명: 빈 자리`);
     assert.ok(!scn.verify || scn.verify(g.s), `답이 하나가 아님 seed ${seed}`);
     const stages = new Set();
-    for (const [st, type, data] of scn.walkthrough(g.s)) {
+    for (const [st, type, data, wait = 0] of scn.walkthrough(g.s, g.load)) {
       stages.add(scn.stage(g.s));
       if (seed <= 4) for (const id of held) for (const focus of [null, ...(n === Math.min(4, m.players[1]) ? scn.closeups || [] : [])]) {
         const html = scn.render({ s: g.s, st: id, focus, ui: {}, now, mine: [id], load: g.load });
         assert.ok(!/NaN|undefined/.test(html), `그림 오류 stage ${scn.stage(g.s)}`);
       }
       assert.ok(scn.hints(g.s).length >= 2, '힌트 부족');
-      const next = apply(g, scn, { type, st, data }, (now += 500));
+      const next = apply(g, scn, { type, st, data }, (now += 500 + wait));
       assert.ok(next, `행동이 무시됨 stage ${scn.stage(g.s)}`);
       g = JSON.parse(JSON.stringify(next));
     }
@@ -47,6 +47,15 @@ test('힌트는 같은 순간 두 번 눌러도 하나만 열린다', async () =
   const g2 = apply(g, scn, h, 1);
   assert.equal(g2.hint[1], 1);
   assert.equal(apply(g2, scn, h, 2), null);
+});
+test('희망 자리를 들어주고, 겹치면 한 사람만 뽑고, 모든 자리를 채운다', () => {
+  const scn = { wish: {}, stations: ['A', 'B', 'C', 'D'].map((id) => ({ id })), layout: () => [['A'], ['B'], ['C'], ['D']], init: () => ({}) }, uids = ['a', 'b', 'c', 'd'], winners = new Set();
+  for (let seed = 1; seed <= 40; seed++) {
+    const g = newGame(scn, { scenarioId: 'x', seed, uids, now: 0, wish: { a: 'C', b: 'C', c: 'A', d: 'zzz', e: 'B' } });
+    assert.deepEqual(g.seats.c, ['A']); assert.deepEqual(Object.values(g.seats).flat().sort(), ['A', 'B', 'C', 'D']); assert.equal(g.wish.d, undefined);
+    winners.add(uids.find((u) => g.seats[u][0] === 'C'));
+  }
+  assert.deepEqual([...winners].sort(), ['a', 'b']);
 });
 test('늦게 온 사람은 같은 방을 함께 쓰고, 끊긴 자리는 통째로 이어받는다', () => {
   const g = { seats: { a: ['A'], b: ['B', 'C'] }, load: 2 };

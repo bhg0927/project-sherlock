@@ -75,6 +75,9 @@ button.card[aria-pressed=true]{border-color:var(--gold);background:#2a211a}
 .story>:first-child{margin-top:auto}.story>:last-child{margin-bottom:auto}
 .story{text-align:center;font-size:21px;line-height:1.8;white-space:pre-line;word-break:keep-all}
 .story p{animation:rise 1.1s both}@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+.story svg{width:100%;height:auto;flex:none;border:3px solid var(--ink);box-shadow:0 0 0 1px #6b5733;animation:rise .9s both;overflow:hidden}.story h1{animation:reveal .9s cubic-bezier(.2,1.5,.4,1) both}@keyframes reveal{from{opacity:0;transform:scale(.4)}}
+.story svg~p{font-size:19px;line-height:1.7}.story .fan,.fan{font-size:12px!important;text-align:center}.dawn{text-shadow:0 1px 4px #0009}.dawn .fan{color:#f3e4c8}
+.wishes{display:grid;grid-template-columns:1fr 1fr;gap:8px}.wishes .wide{grid-column:1/-1}.wishes [aria-pressed=true]{background:var(--gold);color:var(--ink)}
 .story.dawn{font-size:18px;line-height:1.7;text-wrap:balance;background:linear-gradient(#26344a,#a3694d 70%,#e3b26d)}
 /* 장면 속 움직임 */
 .mote{opacity:0;animation:mote 12s linear infinite}@keyframes mote{0%{opacity:0;transform:none}20%{opacity:.55}80%{opacity:.4}100%{opacity:0;transform:translate(26px,-90px)}}
