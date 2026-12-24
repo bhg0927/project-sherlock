@@ -88,6 +88,18 @@ const S = {
   hoot: (t) => { tone(t, 390, 0.22, 0.25, 'sine', 350, 0.05); tone(t + 0.4, 400, 0.12, 0.2, 'sine', 380, 0.03); tone(t + 0.58, 395, 0.5, 0.28, 'sine', 330, 0.06); },
   flame: (t) => { hiss(t, 1.1, 500, 0.5, 'bandpass', 0.8, 0.15, 1400); for (let i = 0; i < 9; i++) hiss(t + 0.3 + Math.random() * 1.2, 0.03, 2600 + Math.random() * 2000, 0.25, 'bandpass', 5); },
   unlock: (t) => { S.click(t); S.click(t + 0.16); tone(t + 0.3, 110, 0.18, 0.5); },
+  toot: (t) => { for (let i = 0; i < 11; i++) tone(t + i * 0.05, 150 - i * 5 + Math.random() * 26, 0.05, 0.2, 'sawtooth', 96); tone(t + 0.6, 300, 0.16, 0.16, 'sine', 620); },
+  squish: (t) => { hiss(t, 0.16, 700, 0.3, 'bandpass', 2, 0.02, 260); tone(t, 230, 0.14, 0.2, 'sine', 120); },
+  pop: (t) => { tone(t, 380, 0.07, 0.3, 'sine', 1150); hiss(t, 0.03, 2400, 0.15); },
+  boing: (t) => { for (let i = 0; i < 5; i++) tone(t + i * 0.085, 210 + (i % 2) * 120, 0.09, 0.2 - i * 0.03, 'triangle', 330 - (i % 2) * 90); },
+  ding: (t) => { bell(t, 1568, 0.16, 1); bell(t + 0.11, 2093, 0.1, 0.9); },
+  whisk: (t) => { for (let i = 0; i < 6; i++) { hiss(t + i * 0.1, 0.06, 2600 + (i % 2) * 900, 0.16, 'bandpass', 3, 0.02); tone(t + i * 0.1, 1900 + (i % 2) * 300, 0.03, 0.04); } },
+  sizzle: (t) => { hiss(t, 1.2, 5200, 0.14, 'highpass', 0.6, 0.12, 3600); for (let i = 0; i < 8; i++) hiss(t + Math.random() * 1.1, 0.03, 3000 + Math.random() * 2500, 0.16, 'bandpass', 5); },
+  plop: (t) => { tone(t, 520, 0.12, 0.28, 'sine', 170); tone(t + 0.13, 420, 0.08, 0.12, 'sine', 210); },
+  coin: (t) => { bell(t, 1976, 0.13, 0.4); bell(t + 0.09, 2637, 0.14, 0.8); },
+  giggle: (t) => [0, 0.1, 0.2, 0.32, 0.42].forEach((d, i) => tone(t + d, 760 - i * 45, 0.07, 0.13, 'triangle', 980 - i * 50)),
+  squeak: (t) => { tone(t, 1700, 0.08, 0.14, 'sine', 2500); tone(t + 0.13, 1900, 0.1, 0.14, 'sine', 2700); },
+  cheer: (t) => { hiss(t, 1.8, 1300, 0.28, 'bandpass', 0.7, 0.25, 1700); for (let i = 0; i < 12; i++) tone(t + Math.random() * 1.1, 480 + Math.random() * 420, 0.22, 0.045, 'triangle', 760 + Math.random() * 420, 0.05); [784, 988, 1175, 1568].forEach((f, i) => bell(t + 0.1 + i * 0.1, f, 0.1, 0.9)); },
 };
 export const names = Object.keys(S);
 export function play(name) { if (ac && ac.state === 'running' && S[name]) S[name](T() + 0.01); }
@@ -104,10 +116,27 @@ export function ambience(mood) {
   const n = noise(), f = ac.createBiquadFilter(), ng = ac.createGain();
   n.connect(f).connect(ng).connect(out); n.start(); nodes.push(n);
   let timer;
+  // 이야기가 깊어질수록 커지는 층. 어두운 편은 불협화음, 밝은 편은 신나는 반주다
+  const deep = ac.createGain(); deep.gain.value = 0; deep.connect(out);
   if (mood === 'bright') {
-    f.type = 'bandpass'; f.frequency.value = 900; ng.gain.value = 0.012; lfo(ng.gain, 0.12, 0.008);
-    const scale = [392, 440, 494, 587, 659, 784];
-    timer = setInterval(() => { if (Math.random() < 0.55) note(scale[Math.floor(Math.random() * 6)] / 2, true); else if (Math.random() < 0.3) play('bird'); }, 2600);
+    // 오르골 왈츠. 앞으로 조금씩 미리 예약해 박자가 흔들리지 않게 한다
+    f.type = 'bandpass'; f.frequency.value = 900; ng.gain.value = 0.004;
+    const hz = (m) => 440 * 2 ** ((m - 69) / 12), beat = 0.42;
+    const pluck = (to, t, m, p, d, type = 'sine') => { const o = ac.createOscillator(), v = ac.createGain(); o.type = type; o.frequency.value = hz(m); v.gain.setValueAtTime(0.0001, t); v.gain.linearRampToValueAtTime(p, t + 0.008); v.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(v).connect(to); o.start(t); o.stop(t + d + 0.05); };
+    const chords = [[48, 64, 67], [48, 64, 67], [53, 65, 69], [55, 65, 71], [48, 64, 67], [45, 60, 64], [50, 62, 65], [55, 65, 71], [53, 65, 69], [53, 65, 69], [48, 64, 67], [45, 60, 64], [50, 62, 65], [55, 65, 71], [48, 64, 67], [48, 64, 67]];
+    const tune = [[76, 0, 79], [84, 83, 79], [81, 0, 77], [79, 0, 0], [76, 79, 76], [72, 0, 74], [77, 76, 74], [74, 0, 0], [81, 0, 84], [81, 79, 77], [79, 0, 76], [72, 74, 76], [77, 0, 81], [79, 77, 74], [72, 0, 0], [0, 0, 0]];
+    let next = T() + 0.6, k = 0;
+    timer = setInterval(() => {
+      if (next < T()) next = T() + 0.1; // 화면이 꺼졌다 돌아오면 밀린 만큼 건너뛴다
+      while (next < T() + 1.6) {
+        const bar = Math.floor(k / 3) % 16, q = k % 3, c = chords[bar], m = tune[bar][q], turn = Math.floor(k / 48) % 3;
+        if (m && turn < 2) { pluck(out, next, m, 0.05, 1); pluck(out, next, m + 12, 0.013, 0.5); }
+        if (!q) pluck(out, next, c[0], 0.06, 0.6, 'triangle'); else for (const x of c.slice(1)) pluck(out, next, x, 0.02, 0.26, 'triangle');
+        if (m) pluck(deep, next, m + (turn === 2 ? 0 : 7) + (turn === 2 ? 12 : 5), 0.022, 0.4, 'triangle');
+        if (q) pluck(deep, next + beat / 2, c[q] + 24, 0.014, 0.2);
+        next += beat; k++;
+      }
+    }, 500);
   } else if (mood === 'mystic') {
     // 낮게 깔린 화음 위로 종소리가 두세 음씩 흩어진다
     f.type = 'lowpass'; f.frequency.value = 520; ng.gain.value = 0.03; lfo(f.frequency, 0.06, 220);
@@ -124,9 +153,7 @@ export function ambience(mood) {
     const scale = [220, 233, 330, 349, 415];
     timer = setInterval(() => { if (Math.random() < 0.3) note(scale[Math.floor(Math.random() * 5)], true); }, 5200);
   }
-  // 이야기가 깊어질수록 커지는 불협화음
-  const deep = ac.createGain(); deep.gain.value = 0; deep.connect(out);
-  for (const f of [41.2, 58.3, 87.1, 123.9]) { const o = ac.createOscillator(), v = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = f; v.gain.value = 0.014; const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 240; o.connect(lp).connect(v).connect(deep); lfo(o.frequency, 0.06 + f / 900, f * 0.012); o.start(); nodes.push(o); }
+  if (mood !== 'bright') for (const f of [41.2, 58.3, 87.1, 123.9]) { const o = ac.createOscillator(), v = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = f; v.gain.value = 0.014; const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 240; o.connect(lp).connect(v).connect(deep); lfo(o.frequency, 0.06 + f / 900, f * 0.012); o.start(); nodes.push(o); }
   amb = { mood, out, nodes, timer, deep };
 }
 export function dread(level) { if (amb && amb.level !== level) { amb.level = level; amb.deep.gain.setTargetAtTime(level, T(), 3); } }

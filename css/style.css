@@ -95,3 +95,20 @@ button.card[aria-pressed=true]{border-color:var(--gold);background:#2a211a}
 .ring{animation:none}.ring path{stroke:#fff3cf}
 .eyes{animation:eyes 7s steps(1) infinite}@keyframes eyes{0%,55%{transform:none}60%{transform:translateX(-2.5px)}80%{transform:translateX(2.5px)}}
 @media (prefers-reduced-motion:reduce){.fx-shake,.fx-quake,.fx-flash .flash,.red .redtint{animation:none}.red .redtint{opacity:.45}}
+
+/* 밝은 시나리오(look: 'sunny'). 여기 규칙은 모두 .sunny 안에서만 쓰인다 */
+.sunny{--gold:#c9772a;--muted:#8a6a48;--red:#c0392b;background:#fbe9c4;color:#4a2f1d;color-scheme:light}
+.sunny .bar,.sunny .tabs{background:#fff4da}.sunny .bar{border-color:#e6b877}.sunny .bar button{color:#8a4b1c}
+.sunny .tabs button{background:#f8e2b6;border-color:#e6b877}.sunny .tabs button[aria-pressed=true]{background:#f2a65a;color:#3b2212}
+.sunny .stage{background:#f9dfae}.sunny .grain{opacity:.05}
+.sunny .caption{background:linear-gradient(transparent,#fff6e2f2 42%);color:#4a2f1d}
+.sunny .event{background:#fffaf0f5;border:3px solid #4a2f1d;border-radius:16px;box-shadow:0 5px 0 #c9772a}.sunny .event.on{animation:pop-in .45s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop-in{from{transform:scale(.8)}}
+.sunny .backbtn,.sunny .bag span{background:#fffaf0f0;border-color:#c9772a;color:#6b3a16}
+.sunny .sheet{background:#fff4dbf7}.sunny .btn{background:#f2a65a;color:#3b2212;box-shadow:0 3px 0 #b9682a;border-radius:10px}.sunny .btn.alt{background:#fff;color:#6b3a16}
+.sunny .story svg{border-radius:12px;box-shadow:0 5px 0 #e0a35c}.sunny .story.dawn{background:linear-gradient(#ffd9c2,#ffe9b0 55%,#fff6dc);text-shadow:none}.sunny .dawn .fan{color:#8a6a48}
+.sunny .fx-flash .flash{background:#fff}.sunny .err{color:#b23a24}.sunny .offline{color:#fff}
+.sunny .wob{animation:wob .5s ease-in-out infinite alternate}@keyframes wob{from{transform:rotate(-3deg) scale(.99)}to{transform:rotate(3deg) scale(1.03)}}
+.sunny .hop{animation:hop .55s cubic-bezier(.3,0,.5,1) infinite alternate}@keyframes hop{to{transform:translateY(-7px)}}
+.sunny .steam{animation:steam 2.8s ease-in-out infinite}@keyframes steam{0%{opacity:0;transform:translateY(7px)}45%{opacity:.8}100%{opacity:0;transform:translateY(-11px)}}
+@media (prefers-reduced-motion:reduce){.sunny .wob,.sunny .hop,.sunny .steam{animation:none}}

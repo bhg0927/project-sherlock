@@ -184,7 +184,7 @@ function openGame() {
   const v = view;
   const name = (id) => scn.stations.find((s) => s.id === id).name;
   v.name = name;
-  app.innerHTML = `<div class="game"><div class="bar"><span class="where"></span><span class="time"></span><button id="hint">힌트</button><button id="mute"></button><button id="menu">메뉴</button></div>
+  app.innerHTML = `<div class="game ${scn.look || ''}"><div class="bar"><span class="where"></span><span class="time"></span><button id="hint">힌트</button><button id="mute"></button><button id="menu">메뉴</button></div>
     <div class="tabs"></div>
     <div class="stage"><svg class="scene" viewBox="0 0 390 560" preserveAspectRatio="xMidYMid meet"></svg><div class="grain"></div><div class="redtint"></div><div class="lantern"></div><div class="flash"></div><div class="drops"></div>
     <button class="backbtn" hidden>← 돌아가기</button><div class="bag"></div><div class="offline" hidden>연결이 끊겼습니다. 다시 연결하는 중…</div><div class="event" role="status"></div><div class="caption" role="status"></div></div></div>`;
@@ -290,7 +290,7 @@ function receive() {
   // 단계가 넘어가면 확대 화면을 닫아 방의 변화를 보게 한다
   if (v.stage !== undefined && v.stage !== stage) v.focus = null;
   v.stage = stage;
-  for (const e of game.ev) if (e.n > v.seen) { v.seen = e.n; if (e.to === 'all' || v.mine.includes(e.to)) v.queue.push(e); }
+  for (const e of game.ev) if (e.n > v.seen) { v.seen = e.n; if (e.to === 'all' || v.mine.includes(e.to)) { if (e.quiet) audio.play(e.sfx); else v.queue.push(e); } }
   paint();
   if (!v.showing) nextEvent();
 }
