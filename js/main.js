@@ -42,7 +42,7 @@ async function home(msg = '') {
   app.innerHTML = `<main class="menu"><div class="hero">${hero()}</div><div><h1>프로젝트 셜록</h1><p class="muted">각자의 폰, 각자의 방. 말로만 단서를 나누는 방탈출.</p></div>
     <p class="err" role="alert">${esc(msg)}</p>
     ${code && canMultiplay() ? `<label>닉네임<input id="name" maxlength="12" autocomplete="nickname" value="${esc(store.get('name') || '')}"></label><button class="btn" id="join">${esc(code)} 방에 들어가기</button><button class="btn alt" id="away">다른 게임 하기</button>` : `
-    <h2>시나리오</h2>${shown.map((s) => `<button class="card" data-s="${s.id}" aria-pressed="${s.id === pick}"><b>${esc(s.title)}</b> <span class="muted">${esc(s.tag || '')}</span><small>${esc(s.blurb)}</small>${s.level ? `<small class="level" role="img" aria-label="난이도 5점 중 ${s.level}점">난이도 <i>${'★'.repeat(s.level)}</i>${'☆'.repeat(5 - s.level)}</small>` : ''}<small>${headcount(s.players)} · ${esc(s.minutes)} · ${{ bright: '밝은 분위기', mystic: '신비로운 분위기' }[s.mood] || '음산한 분위기'}</small></button>`).join('')}
+    <h2>시나리오</h2>${shown.map((s) => `<button class="card" data-s="${s.id}" aria-pressed="${s.id === pick}"><b>${esc(s.title)}</b> <span class="muted">${esc(s.tag || '')}</span><small>${esc(s.blurb)}</small>${s.level ? `<small class="level" role="img" aria-label="난이도 5점 중 ${s.level}점">난이도 <i>${'★'.repeat(s.level)}</i>${'☆'.repeat(5 - s.level)}</small>` : ''}<small>${headcount(s.players)} · ${esc(s.minutes)} · ${{ bright: '밝은 분위기', mystic: '신비로운 분위기', train: '쓸쓸한 분위기' }[s.mood] || '음산한 분위기'}</small></button>`).join('')}
     ${canMultiplay() ? `<label>닉네임<input id="name" maxlength="12" autocomplete="nickname" value="${esc(store.get('name') || '')}"></label><button class="btn" id="make">함께 할 방 만들기</button>
     <div class="row"><input id="code" maxlength="5" placeholder="방 코드" aria-label="방 코드" autocapitalize="characters" autocomplete="off"><button class="btn alt" id="go">코드로 입장</button></div><button class="btn alt" id="records">클리어 기록 보기</button>` : '<p class="note">함께 하기는 Firebase 연결 후 열립니다. 지금은 혼자 체험만 할 수 있습니다.</p>'}
     <button class="btn ${canMultiplay() ? 'alt' : ''}" id="solo">혼자 체험하기</button>
@@ -186,7 +186,7 @@ function openGame() {
   v.name = name;
   app.innerHTML = `<div class="game ${scn.look || ''}"><div class="bar"><span class="where"></span><span class="time"></span><button id="hint">힌트</button><button id="mute"></button><button id="menu">메뉴</button></div>
     <div class="tabs"></div>
-    <div class="stage"><svg class="scene" viewBox="0 0 390 560" preserveAspectRatio="xMidYMid meet"></svg><div class="grain"></div><div class="redtint"></div><div class="lantern"></div><div class="flash"></div><div class="drops"></div>
+    <div class="stage">${scn.layers ? '<div class="beyond"></div>' : ''}<svg class="scene" viewBox="0 0 390 560" preserveAspectRatio="xMidYMid meet"></svg>${scn.layers ? '<div class="beyond front"></div>' : ''}<div class="grain"></div><div class="redtint"></div><div class="lantern"></div><div class="flash"></div><div class="drops"></div>
     <button class="backbtn" hidden>← 돌아가기</button><div class="bag"></div><div class="offline" hidden>연결이 끊겼습니다. 다시 연결하는 중…</div><div class="event" role="status"></div><div class="caption" role="status"></div></div></div>`;
   $('.offline').hidden = net.online;
   $('#mute').textContent = audio.isMuted() ? '소리 끔' : '소리 켬';
@@ -197,6 +197,7 @@ function openGame() {
   $('.event').onclick = () => { clearTimeout(v.evT); nextEvent(); };
   tabs();
   bindScene($('.scene'));
+  if (scn.layers) fitLayers(v);
   navigator.wakeLock?.request('screen').catch(() => {});
   paint();
   if (game.done) finish();
@@ -223,6 +224,22 @@ function morphKids(a, b) {
   ys.forEach((y, i) => { const x = xs[i]; if (!x) a.append(y); else if (sameTag(x, y)) morph(x, y); else x.replaceWith(y); });
   xs.slice(ys.length).forEach((x) => x.remove());
 }
+// 장면 뒤(창밖)와 앞(흔들리는 등)의 층. 장면 그림과 같은 자리, 같은 크기로 맞추고 내용이 바뀔 때만 새로 그린다
+function fitLayers(v) {
+  const stage = $('.stage');
+  const ro = new ResizeObserver(() => {
+    if (view !== v) { ro.disconnect(); return; }
+    const w = stage.clientWidth, h = stage.clientHeight, k = Math.min(w / 390, h / 560);
+    stage.querySelectorAll('.beyond').forEach((el) => { el.style.transform = `translate(${(w - 390 * k) / 2}px,${(h - 560 * k) / 2}px) scale(${k})`; });
+  });
+  ro.observe(stage);
+}
+function paintLayers(v, c) {
+  const L = scn.layers(c), [back, front] = app.querySelectorAll('.beyond');
+  if (v.back !== L.back) { v.back = L.back; back.innerHTML = L.back; }
+  if (v.front !== L.front) { v.front = L.front; front.innerHTML = L.front; }
+  for (const el of [back, front]) el.classList.toggle('off', !!v.focus);
+}
 const tmp = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
 function paint(anim) {
   const v = view, c = cur(), svg = $('.scene'), html = scn.render(c);
@@ -231,6 +248,7 @@ function paint(anim) {
     svg.innerHTML = html; v.html = html; v.key = key;
     if (anim) { svg.classList.remove('zoom', 'back'); void svg.getBoundingClientRect(); svg.classList.add(anim); }
   } else if (v.html !== html) { tmp.innerHTML = html; morphKids(svg, tmp); tmp.innerHTML = ''; v.html = html; }
+  if (scn.layers) paintLayers(v, c);
   $('.where').textContent = v.name(v.st);
   $('.backbtn').hidden = !v.focus;
   // 정전 알림이 나올 때까지는 불을 켜 둔다

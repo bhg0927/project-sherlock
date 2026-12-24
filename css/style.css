@@ -112,3 +112,22 @@ button.card[aria-pressed=true]{border-color:var(--gold);background:#2a211a}
 .sunny .hop{animation:hop .55s cubic-bezier(.3,0,.5,1) infinite alternate}@keyframes hop{to{transform:translateY(-7px)}}
 .sunny .steam{animation:steam 2.8s ease-in-out infinite}@keyframes steam{0%{opacity:0;transform:translateY(7px)}45%{opacity:.8}100%{opacity:0;transform:translateY(-11px)}}
 @media (prefers-reduced-motion:reduce){.sunny .wob,.sunny .hop,.sunny .steam{animation:none}}
+
+/* 달리는 기차(look: 'ride'). 창밖은 장면 그림 뒤의 따로 움직이는 층이라, 장면 전체를 다시 그리지 않는다 */
+.beyond{position:absolute;left:0;top:0;width:390px;height:560px;transform-origin:0 0;pointer-events:none;overflow:hidden;contain:strict}
+.beyond.off{visibility:hidden}.beyond.off *{animation-play-state:paused!important}
+.beyond .pane{position:absolute;overflow:hidden}
+.beyond .strip{position:absolute;left:0;background-repeat:repeat-x;will-change:transform;animation:strip linear infinite}@keyframes strip{to{transform:translate3d(var(--w),0,0)}}
+.beyond .bits{position:absolute;inset:0;will-change:transform;animation:bits 6s ease-in-out infinite alternate}.beyond .bits .strip{background-repeat:repeat}@keyframes bits{from{transform:translate3d(0,-12px,0)}to{transform:translate3d(0,26px,0)}}
+.beyond .moon{position:absolute;right:26px;top:16px;width:22px;height:22px;border-radius:50%;opacity:.85;box-shadow:0 0 22px 6px #d9d4b455}
+.beyond .stn{position:absolute;left:0;bottom:-6px;width:720px;height:96px;will-change:transform;transform:translate3d(400px,0,0);animation:stn 42s linear infinite}@keyframes stn{0%{transform:translate3d(400px,0,0)}13%,100%{transform:translate3d(-760px,0,0)}}
+.beyond .stn.slow{animation-duration:30s;animation-name:stn-slow}@keyframes stn-slow{0%{transform:translate3d(300px,0,0)}60%,100%{transform:translate3d(-760px,0,0)}}
+.beyond .lampbox{position:absolute;transform-origin:50% 0;will-change:transform;animation:lamp 1.9s ease-in-out infinite alternate}@keyframes lamp{from{transform:rotate(-3.5deg)}to{transform:rotate(3.5deg)}}
+.beyond .sweep{position:absolute;top:0;left:0;width:240px;height:560px;background:linear-gradient(100deg,transparent,#ffe2a81f 45%,#ffe2a82e 50%,#ffe2a81f 55%,transparent);will-change:transform;transform:translate3d(420px,0,0);animation:sweep 8s linear infinite}@keyframes sweep{0%,72%{transform:translate3d(420px,0,0)}100%{transform:translate3d(-260px,0,0)}}
+.beyond .sweep.fast{animation:sweep-fast 1.5s linear infinite}@keyframes sweep-fast{from{transform:translate3d(420px,0,0)}to{transform:translate3d(-260px,0,0)}}
+.ride .scene{will-change:transform;animation:sway 1.5s ease-in-out infinite}.ride .scene.zoom{animation:zoom .38s ease-out}.ride .scene.back{animation:back .3s ease-out,sway 1.5s ease-in-out .3s infinite}
+@keyframes sway{0%,100%{transform:none}20%{transform:translate3d(.5px,.9px,0)}30%{transform:translate3d(.3px,-.5px,0)}40%{transform:none}70%{transform:translate3d(-.6px,.5px,0)}}
+.ride .breathe{animation-timing-function:steps(4)}
+.ride .story.dawn{background:linear-gradient(#26304a,#6d5a72 55%,#d9a074)}
+@media (prefers-reduced-motion:reduce){.ride .scene,.beyond .lampbox{animation:none}}
+.ride .lantern{background:radial-gradient(circle at var(--x,50%) var(--y,55%),#ffcf7a1c 0,#1a100814 80px,#0506109e 150px,#040409c4 230px)}

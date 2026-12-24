@@ -28,6 +28,7 @@ for (const m of scenarios) test(m.id, async () => {
       if (seed <= 4) for (const id of held) for (const focus of [null, ...(n === Math.min(4, m.players[1]) ? scn.closeups || [] : [])]) {
         const html = scn.render({ s: g.s, st: id, focus, ui: {}, now, mine: [id], load: g.load });
         assert.ok(!/NaN|undefined/.test(html), `그림 오류 stage ${scn.stage(g.s)}`);
+        if (scn.layers) { const L = scn.layers({ s: g.s, st: id, focus, ui: {}, now, mine: [id], load: g.load }); assert.ok(!/NaN|undefined/.test(L.back + L.front), `움직이는 층 오류 stage ${scn.stage(g.s)}`); }
       }
       assert.ok(scn.hints(g.s).length >= 2, '힌트 부족');
       const next = apply(g, scn, { type, st, data }, (now += 500 + wait));

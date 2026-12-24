@@ -83,6 +83,11 @@ const S = {
   scrape: (t) => { for (let i = 0; i < 16; i++) hiss(t + i * 0.11 + Math.random() * 0.04, 0.12, 900 + Math.random() * 900, 0.2, 'bandpass', 7, 0.02); },
   lullaby: (t) => [659, 587, 523, 587, 494, 466].forEach((f, i) => bell(t + i * (0.42 + i * 0.045), f * (1 - i * 0.006), 0.12, 1.5)),
   roll: (t) => { hiss(t, 1.7, 480, 0.3, 'bandpass', 4, 0.2, 260); for (let i = 0; i < 9; i++) tone(t + i * (0.12 + i * 0.009), 190 - i * 6, 0.05, 0.16, 'triangle'); },
+  whistle: (t) => { for (const [d, l] of [[0, 0.5], [0.75, 1.7]]) { for (const [f, p] of [[311, 0.13], [370, 0.1], [466, 0.08]]) tone(t + d, f, l, p, 'triangle', f * 0.97, 0.09); hiss(t + d, l, 1500, 0.07, 'bandpass', 1.2, 0.08); } },
+  rattle: (t) => { for (let i = 0; i < 4; i++) for (const d of [0, 0.14]) { hiss(t + i * 0.52 + d, 0.07, 420, 0.4, 'bandpass', 2); tone(t + i * 0.52 + d, 92, 0.09, 0.3, 'sine', 60); } },
+  brake: (t) => { hiss(t, 2.3, 2700, 0.13, 'bandpass', 9, 0.4, 1500); hiss(t + 0.2, 2.2, 190, 0.6, 'lowpass', 1, 0.3, 70); hiss(t + 2.3, 1.1, 4200, 0.12, 'highpass', 0.6, 0.05, 1800); },
+  punch: (t) => { hiss(t, 0.03, 3100, 0.35, 'bandpass', 5); tone(t + 0.07, 320, 0.05, 0.2, 'square', 180); hiss(t + 0.08, 0.05, 1500, 0.3, 'bandpass', 3); },
+  accordion: (t) => [[440, 0], [392, 0.55], [349, 1.1], [330, 1.65]].forEach(([f, d], i) => { for (const k of [1, 1.006, 0.5]) tone(t + d, f * k, i === 3 ? 1.6 : 0.5, 0.045, 'sawtooth', undefined, 0.09); }),
   sparkle: (t) => [1319, 1568, 1976, 2349, 2637, 3136].forEach((f, i) => bell(t + i * 0.07 + Math.random() * 0.02, f, 0.07, 1.1)),
   bubble: (t) => { for (let i = 0; i < 9; i++) tone(t + i * 0.1 + Math.random() * 0.05, 180 + Math.random() * 160, 0.08, 0.2, 'sine', 420 + Math.random() * 260); },
   hoot: (t) => { tone(t, 390, 0.22, 0.25, 'sine', 350, 0.05); tone(t + 0.4, 400, 0.12, 0.2, 'sine', 380, 0.03); tone(t + 0.58, 395, 0.5, 0.28, 'sine', 330, 0.06); },
@@ -145,6 +150,17 @@ export function ambience(mood) {
     lfo(osc(174.6, 0.012, 'triangle').gain, 0.043, 0.01);
     const scale = [587, 659, 698, 880, 932, 1175, 1319];
     timer = setInterval(() => { if (Math.random() < 0.5) { const n = 1 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) bell(T() + 0.02 + i * 0.34, scale[Math.floor(Math.random() * 7)], 0.055, 2.2); } }, 4200);
+  } else if (mood === 'train') {
+    // 낮은 바퀴 소리와 '덜컹, 덜컹'. deep 층은 dread 만큼 커진다
+    f.type = 'lowpass'; f.frequency.value = 420; ng.gain.value = 0.13; lfo(f.frequency, 0.09, 90); // 휴대폰 스피커에서도 들리도록 중간 음역까지 낸다
+    lfo(osc(98, 0.012, 'sine').gain, 0.05, 0.008); lfo(osc(146.8, 0.008, 'triangle').gain, 0.037, 0.007);
+    const n2 = noise(), f2 = ac.createBiquadFilter(), g2 = ac.createGain(); f2.type = 'bandpass'; f2.frequency.value = 420; f2.Q.value = 0.6; g2.gain.value = 0.2; n2.connect(f2).connect(g2).connect(deep); n2.start(); nodes.push(n2);
+    const knock = (to, t, p) => { const s = noise(), b = ac.createBiquadFilter(), v = ac.createGain(); b.type = 'bandpass'; b.frequency.value = 380; b.Q.value = 1.2; v.gain.setValueAtTime(0.0001, t); v.gain.linearRampToValueAtTime(p, t + 0.008); v.gain.exponentialRampToValueAtTime(0.0001, t + 0.11); s.connect(b).connect(v).connect(to); s.start(t, Math.random()); s.stop(t + 0.15); };
+    let next = T() + 0.8, k = 0;
+    timer = setInterval(() => {
+      if (next < T()) next = T() + 0.1;
+      while (next < T() + 1.6) { for (const [d, p] of [[0, 0.3], [0.15, 0.22]]) { knock(out, next + d, p); knock(deep, next + d, p); } if (++k % 9 === 0 && Math.random() < 0.6) note([294, 349, 440, 392][Math.floor(Math.random() * 4)], true); next += 1.12; }
+    }, 500);
   } else {
     f.type = 'lowpass'; f.frequency.value = 380; ng.gain.value = 0.05; lfo(f.frequency, 0.07, 180);
     lfo(osc(55, 0.07, 'sine').gain, 0.05, 0.03);
@@ -153,7 +169,7 @@ export function ambience(mood) {
     const scale = [220, 233, 330, 349, 415];
     timer = setInterval(() => { if (Math.random() < 0.3) note(scale[Math.floor(Math.random() * 5)], true); }, 5200);
   }
-  if (mood !== 'bright') for (const f of [41.2, 58.3, 87.1, 123.9]) { const o = ac.createOscillator(), v = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = f; v.gain.value = 0.014; const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 240; o.connect(lp).connect(v).connect(deep); lfo(o.frequency, 0.06 + f / 900, f * 0.012); o.start(); nodes.push(o); }
+  if (mood !== 'bright' && mood !== 'train') for (const f of [41.2, 58.3, 87.1, 123.9]) { const o = ac.createOscillator(), v = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = f; v.gain.value = 0.014; const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 240; o.connect(lp).connect(v).connect(deep); lfo(o.frequency, 0.06 + f / 900, f * 0.012); o.start(); nodes.push(o); }
   amb = { mood, out, nodes, timer, deep };
 }
 export function dread(level) { if (amb && amb.level !== level) { amb.level = level; amb.deep.gain.setTargetAtTime(level, T(), 3); } }

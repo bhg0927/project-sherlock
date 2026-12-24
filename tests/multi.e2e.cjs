@@ -57,7 +57,8 @@ const assert = require('node:assert/strict');
   // 클리어 기록: 네 폰이 동시에 보내도 하나만 남고, 화면에 나온다
   await Promise.all([A, B, C2, D].map((p) => p.waitForFunction(() => document.querySelector('.saved')?.textContent.includes('저장했습니다'))));
   const recs = await (await fetch('http://127.0.0.1:9000/records/test-mansion.json?ns=demo-sherlock-default-rtdb')).json(), rec = recs[code];
-  assert.equal(rec.names.split(', ').length, 4); assert.ok(rec.names.includes('대타') && rec.names.includes('하나')); assert.equal(rec.at, g.done); assert.equal(rec.sec, Math.floor((g.done - g.t0) / 1000));
+  // 자리는 무작위라 누가 온실에 앉았다가 나갔는지는 판마다 다르다
+  assert.deepEqual(rec.names.split(', ').sort(), ['하나', '둘', '셋', '넷'].filter((_, i) => ps[i] !== C).concat('대타').sort()); assert.equal(rec.at, g.done); assert.equal(rec.sec, Math.floor((g.done - g.t0) / 1000));
   await A.locator('.dawn button').click(); await A.goto(`${base}?dev=1`); await A.click('#records'); await A.waitForSelector(`.records li:has-text("${rec.names}")`);
   if (out) await A.screenshot({ path: `${out}/records.png` });
   // 보안 규칙
