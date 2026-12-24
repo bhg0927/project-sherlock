@@ -28,21 +28,23 @@ const hero = () => {
   for (const [x, k] of [[46, 1], [340, -1]]) o += path(`M${x} 236Q${x + 6 * k} 170 ${x - 4 * k} 116M${x + 2} 176Q${x + 26 * k} 156 ${x + 34 * k} 122M${x} 156Q${x - 22 * k} 140 ${x - 26 * k} 112`, { w: 6, stroke: '#0d0f10' });
   return `<svg viewBox="0 0 390 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${o}</svg>`;
 };
+const dev = new URLSearchParams(location.search).has('dev'); // 점검용: 숨긴 시나리오도 보인다
+const shown = list.filter((s) => dev || !s.hidden);
 const room = () => cleanCode(new URLSearchParams(location.search).get('r'));
 
 async function home(msg = '') {
   const code = room();
   view = null;
-  let pick = list[0].id;
+  let pick = shown[0].id;
   const solo = new LocalNet().read();
   app.innerHTML = `<main class="menu"><div class="hero">${hero()}</div><div><h1>프로젝트 셜록</h1><p class="muted">각자의 폰, 각자의 방. 말로만 단서를 나누는 방탈출.</p></div>
     <p class="err" role="alert">${esc(msg)}</p>
     ${code && canMultiplay() ? `<label>닉네임<input id="name" maxlength="12" autocomplete="nickname" value="${esc(store.get('name') || '')}"></label><button class="btn" id="join">${esc(code)} 방에 들어가기</button><button class="btn alt" id="away">다른 게임 하기</button>` : `
-    <h2>시나리오</h2>${list.map((s) => `<button class="card" data-s="${s.id}" aria-pressed="${s.id === pick}"><b>${esc(s.title)}</b> <span class="muted">${esc(s.tag || '')}</span><small>${esc(s.blurb)}</small><small>${s.players[0]}~${s.players[1]}명 · ${esc(s.minutes)} · ${s.mood === 'bright' ? '밝은 분위기' : '음산한 분위기'}</small></button>`).join('')}
+    <h2>시나리오</h2>${shown.map((s) => `<button class="card" data-s="${s.id}" aria-pressed="${s.id === pick}"><b>${esc(s.title)}</b> <span class="muted">${esc(s.tag || '')}</span><small>${esc(s.blurb)}</small><small>${s.players[0]}~${s.players[1]}명 · ${esc(s.minutes)} · ${s.mood === 'bright' ? '밝은 분위기' : '음산한 분위기'}</small></button>`).join('')}
     ${canMultiplay() ? `<label>닉네임<input id="name" maxlength="12" autocomplete="nickname" value="${esc(store.get('name') || '')}"></label><button class="btn" id="make">함께 할 방 만들기</button>
     <div class="row"><input id="code" maxlength="5" placeholder="방 코드" aria-label="방 코드" autocapitalize="characters" autocomplete="off"><button class="btn alt" id="go">코드로 입장</button></div>` : '<p class="note">함께 하기는 Firebase 연결 후 열립니다. 지금은 혼자 체험만 할 수 있습니다.</p>'}
     <button class="btn ${canMultiplay() ? 'alt' : ''}" id="solo">혼자 체험하기</button>
-    ${solo && !solo.done ? '<button class="btn alt" id="resume">혼자 하던 게임 이어하기</button>' : ''}`}</main>`;
+    ${solo && !solo.done && list.some((s) => s.id === solo.scenarioId) ? '<button class="btn alt" id="resume">혼자 하던 게임 이어하기</button>' : ''}`}</main>`;
   const err = (e) => { const el = $('.err'); if (el) el.textContent = e.message || e; };
   const busy = (b, fn) => b?.addEventListener('click', async () => { b.disabled = true; try { await fn(); } catch (e) { console.error(e); err(e); } b.disabled = false; });
   const nick = () => { const n = $('#name').value.trim(); if (!n) throw new Error('닉네임을 입력해 주세요.'); store.set('name', n); return n; };
@@ -90,7 +92,7 @@ function sync() {
   if (game.status === 'lobby') return lobby();
   if (!game.seats[me]) { view = null; audio.stopAmbience(); return takeover(); }
   // 방을 넘겨받거나 나눠주면 화면을 새로 연다
-  if (!view || view.mine.join() !== game.seats[me].join()) openGame();
+  if (!view || view.seat !== game.seats[me].join()) openGame(); else if (view.mine.join() !== reach().join()) { view.mine = reach(); tabs(); }
   receive();
 }
 
@@ -131,14 +133,23 @@ function takeover() {
 const move = (from, whole) => net.transact((g) => claim(g, me, from, whole));
 
 // ── 게임 ─────────────────────────────────
+// 통로가 열리면 배정된 방 말고도 갈 수 있는 방이 생긴다
+const reach = () => scn.reach?.(game.s, game.seats[me]) || game.seats[me];
+function tabs() {
+  const v = view, el = $('.tabs');
+  el.hidden = v.mine.length < 2;
+  el.innerHTML = v.mine.map((s) => `<button data-st="${s}">${esc(v.name(s))}</button>`).join('');
+  for (const s of v.mine) v.uis[s] ||= {};
+  el.querySelectorAll('[data-st]').forEach((b) => { b.onclick = () => { v.st = b.dataset.st; v.focus = null; v.fresh.delete(v.st); paint('back'); }; });
+}
 function openGame() {
-  const mine = game.seats[me];
-  view = { mine, st: mine[0], focus: null, uis: Object.fromEntries(mine.map((s) => [s, {}])), seen: game.seq, queue: [], showing: false, fresh: new Set(), idle: Date.now(), animUntil: 0, dead: false, ended: false };
+  const mine = reach();
+  view = { seat: game.seats[me].join(), mine, st: mine[0], focus: null, uis: Object.fromEntries(mine.map((s) => [s, {}])), seen: game.seq, queue: [], showing: false, fresh: new Set(), idle: Date.now(), animUntil: 0, dead: false, ended: false };
   const v = view;
   const name = (id) => scn.stations.find((s) => s.id === id).name;
   v.name = name;
   app.innerHTML = `<div class="game"><div class="bar"><span class="where"></span><span class="time"></span><button id="hint">힌트</button><button id="mute"></button><button id="menu">메뉴</button></div>
-    ${mine.length > 1 ? `<div class="tabs">${mine.map((s) => `<button data-st="${s}">${esc(name(s))}</button>`).join('')}</div>` : ''}
+    <div class="tabs"></div>
     <div class="stage"><svg class="scene" viewBox="0 0 390 560" preserveAspectRatio="xMidYMid meet"></svg><div class="grain"></div><div class="redtint"></div><div class="lantern"></div><div class="flash"></div><div class="drops"></div>
     <button class="backbtn" hidden>← 돌아가기</button><div class="bag"></div><div class="offline" hidden>연결이 끊겼습니다. 다시 연결하는 중…</div><div class="event" role="status"></div><div class="caption" role="status"></div></div></div>`;
   $('.offline').hidden = net.online;
@@ -148,7 +159,7 @@ function openGame() {
   $('#menu').onclick = menuSheet;
   $('.backbtn').onclick = () => { audio.play('tap'); focus(null); };
   $('.event').onclick = () => { clearTimeout(v.evT); nextEvent(); };
-  app.querySelectorAll('[data-st]').forEach((b) => { b.onclick = () => { v.st = b.dataset.st; v.focus = null; v.fresh.delete(v.st); paint('back'); }; });
+  tabs();
   bindScene($('.scene'));
   navigator.wakeLock?.request('screen').catch(() => {});
   paint();
@@ -189,7 +200,8 @@ function paint(anim) {
   const waiting = v.queue.some((e) => e.fx === 'black');
   const cl = $('.game').classList;
   cl.toggle('dark', !!scn.dark?.(game.s) && !v.focus && !waiting);
-  cl.toggle('red', scn.tint?.(game.s) === 'red');
+  for (const c of ['red', 'cold']) cl.toggle(c, scn.tint?.(game.s) === c);
+  audio.dread(scn.dread?.(game.s) || 0);
   const bag = (scn.items?.(c) || []).map((x) => `<span>${esc(x)}</span>`).join('');
   if (v.bag !== bag) { v.bag = bag; $('.bag').innerHTML = bag; }
   app.querySelectorAll('[data-st]').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.st === v.st); b.classList.toggle('new', v.fresh.has(b.dataset.st)); });

@@ -8,7 +8,7 @@
 - 나중에 고칠 때는 `node tools/pack.mjs unpack <id> <스크래치 경로>`.
 - 변환은 우연한 노출을 막는 용도이지 암호화가 아니다.
 - `scenarios/index.js` 에 `packed: true` 와 스포일러 없는 한 줄 소개를 추가한다. 혼자 체험을 막으려면 `solo: false`.
-- 테스트 시나리오 `test-mansion.js` 의 퍼즐을 본편에 재사용하지 않는다. 주인이 이미 푼 것이다.
+- 테스트 시나리오(`test-mansion`, `mansion`)의 퍼즐을 본편에 재사용하지 않는다. 주인이 이미 푼 것이다.
 - 보고는 "3단계까지 완료, 자동 점검 통과" 수준으로만 한다.
 
 ## 설계 기준
@@ -33,8 +33,17 @@
 | `emit({to, text, sfx, fx})` | `to`: 자리 id 또는 `'all'`. `fx`: `shake quake flash black drip`. `sfx`: `js/audio.js` 의 이름 |
 | `render(v)` | 390×560 SVG 문자열. 누를 곳은 `art.hot(이름, 그림)`, 끌 곳은 `data-d` |
 | `tap`, `drag` | 화면 조작. `api.say / focus / act / sfx / note / later` |
-| `dark(s)`, `tint(s)`, `items(v)`, `ambient(v)`, `live(v)` | 손전등 모드, 붉은 조명, 소지품, 가끔 나오는 묘사, 계속 다시 그릴지 |
+| `dark(s)`, `tint(s)`, `items(v)`, `ambient(v)`, `live(v)` | 손전등 모드, 조명 색(`red` `cold`), 소지품, 가끔 나오는 묘사, 계속 다시 그릴지 |
+| `reach(s, seats)` | 통로가 열려 다른 방에도 갈 수 있을 때, 갈 수 있는 자리 목록 |
+| `dread(s)` | 0~1. 배경의 불협화음 크기 |
+| `closeups`, `verify(s)` | 점검용: 확대 화면 이름 목록, 답이 하나뿐인지 검사 |
 | `intro`, `ending`, `hints(s)` | 이야기, 단계별 힌트 |
 | `walkthrough(s)` | 자동 점검용 정답 경로 |
 
 완료 조건: `npm test` 통과, 모든 방과 확대 화면을 스크린샷으로 직접 확인(사용자에게 보내지 않음), 브라우저에서 끝까지 진행.
+
+## 사용자 의견 (멈춘 저택 1차 체험)
+- 분위기와 그림체 만족. 조금 더 음산해도 됨(깜짝 놀래키는 장면과 피는 제외, 서늘한 심리 공포).
+- 난이도는 더 높게, 분량은 더 길게.
+- '혹시 다른 방에 이런 거 있어?' 하고 묻게 되는 협력 퍼즐을 많이.
+- 처음엔 각자 고립, 중반 이후 일부 방이 이어지는 구성을 선호.

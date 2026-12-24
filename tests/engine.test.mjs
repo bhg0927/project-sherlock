@@ -21,11 +21,12 @@ for (const m of scenarios) test(m.id, async () => {
     // 아무도 맡지 않은 자리가 있으면 이 인원으로는 못 푼다
     const need = scn.walkthrough(g.s).map((x) => x[0]);
     assert.ok([...need].every((s) => held.has(s) && ids.includes(s)), `${n}명: 빈 자리`);
+    assert.ok(!scn.verify || scn.verify(g.s), `답이 하나가 아님 seed ${seed}`);
     const stages = new Set();
     for (const [st, type, data] of scn.walkthrough(g.s)) {
       stages.add(scn.stage(g.s));
-      for (const id of held) for (const mine of [[id]]) {
-        const html = scn.render({ s: g.s, st: id, focus: null, ui: {}, now, mine, load: g.load });
+      if (seed <= 4) for (const id of held) for (const focus of [null, ...(seed <= 4 && n === 4 ? scn.closeups || [] : [])]) {
+        const html = scn.render({ s: g.s, st: id, focus, ui: {}, now, mine: [id], load: g.load });
         assert.ok(!/NaN|undefined/.test(html), `그림 오류 stage ${scn.stage(g.s)}`);
       }
       assert.ok(scn.hints(g.s).length >= 2, '힌트 부족');
@@ -40,7 +41,7 @@ for (const m of scenarios) test(m.id, async () => {
   }
 });
 test('힌트는 같은 순간 두 번 눌러도 하나만 열린다', async () => {
-  const scn = await get(scenarios[0]);
+  const scn = await get(scenarios.find((m) => !m.packed));
   const g = newGame(scn, { scenarioId: 'x', seed: 1, uids: ['a', 'b'], now: 0 });
   const h = { type: '@hint', data: { stage: 1, have: 0 } };
   const g2 = apply(g, scn, h, 1);

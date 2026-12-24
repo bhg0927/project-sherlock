@@ -55,27 +55,57 @@ export const W = 390, H = 560;
 export const glow = (id, x, y, r, color, a = 0.55) => `<defs>${radial(id, [[0, color, a], [0.5, color, a * 0.35], [1, color, 0]])}</defs><circle cx="${x}" cy="${y}" r="${r}" fill="url(#${id})" pointer-events="none"/>`;
 
 /** 방의 기본 골격: 벽지, 징두리판, 마룻바닥, 구석 그늘 */
-export function room({ wall, wall2, wains, floor, motif = 'damask' }) {
+export const defsVol = () => grad('vol', [[0, '#fff', 0.13], [0.3, '#fff', 0], [0.62, '#000', 0.08], [1, '#000', 0.5]], { x2: 1, y2: 0.15 });
+/** 가구에 입체감을 주는 빛과 그늘 */
+export const sheen = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#vol)" pointer-events="none"/>`;
+/** 물건 아래 바닥 그림자 */
+export const shadow = (x, y, rx, ry = 8, a = 0.5) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#000" opacity="${a}" pointer-events="none"/><ellipse cx="${x + 5}" cy="${y + 2}" rx="${rx * 1.22}" ry="${ry * 1.7}" fill="#000" opacity="${a * 0.4}" pointer-events="none"/>`;
+export const crack = (x, y, len, seed = 1) => {
+  const r = rng(hash([x, y, len, seed])); let d = `M${x} ${y}`, cx = x, cy = y, b = '';
+  for (let i = 0; i < len; i++) { cx += (r() - 0.5) * 20; cy += 6 + r() * 11; d += `L${f(cx)} ${f(cy)}`; if (r() > 0.55) b += `M${f(cx)} ${f(cy)}l${f((r() - 0.5) * 30)} ${f(4 + r() * 12)}l${f((r() - 0.5) * 14)} ${f(5 + r() * 6)}`; }
+  return `<g pointer-events="none" fill="none" stroke-linejoin="round"><path d="${d}${b}" stroke="#fff" stroke-width="1" opacity=".12" transform="translate(1.5 1)"/><path d="${d}" stroke="${INK}" stroke-width="2"/><path d="${b}" stroke="${INK}" stroke-width="1.1"/></g>`;
+};
+/** 구석의 거미줄. flip=-1이면 오른쪽 구석 */
+export const web = (x, y, s = 1, flip = 1) => {
+  const n = 5, L = 62; let d = '';
+  const at = (i, k) => { const a = (i / n) * Math.PI / 2; return `${f(Math.cos(a) * L * k)} ${f(Math.sin(a) * L * k)}`; };
+  for (let i = 0; i <= n; i++) d += `M0 0L${at(i, i % 2 ? 0.86 : 1)}`;
+  for (const k of [0.25, 0.45, 0.65, 0.84]) for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * Math.PI / 2; d += `M${at(i, k)}Q${f(Math.cos(a) * L * k * 0.84)} ${f(Math.sin(a) * L * k * 0.84)} ${at(i + 1, k)}`; }
+  return `<path d="${d}" transform="translate(${x} ${y}) scale(${s * flip} ${s})" fill="none" stroke="#d9d4c4" stroke-width=".8" opacity=".3" pointer-events="none"/>`;
+};
+export const stain = (x, y, rx, ry, a = 0.3) => ell(x, y, rx, ry, { fill: '#0b0706', stroke: 'none', j: rx * 0.22, opacity: a, 'pointer-events': 'none' }) + ell(x + rx * 0.1, y + ry * 0.15, rx * 0.66, ry * 0.66, { fill: '#0b0706', stroke: 'none', j: rx * 0.2, opacity: a * 0.7, 'pointer-events': 'none' });
+/** 떠다니는 먼지 */
+export const dust = (n = 12, color = '#ffe9b8') => { const r = rng(n * 97); let o = ''; for (let i = 0; i < n; i++) o += `<circle class="mote" style="animation-delay:${f(-r() * 14)}s;animation-duration:${f(9 + r() * 9)}s" cx="${f(20 + r() * 350)}" cy="${f(120 + r() * 330)}" r="${f(0.7 + r() * 1.3)}" fill="${color}"/>`; return `<g pointer-events="none">${o}</g>`; };
+/** 비스듬한 빛줄기 */
+export const shaft = (pts, color = '#cfdbe0', a = 0.13) => `<polygon points="${pts.map((p) => p.join(',')).join(' ')}" fill="${color}" opacity="${a}" pointer-events="none"/>`;
+
+/** decay 0~3: 이야기가 진행될수록 방이 낡고 어두워진다 */
+export function room({ wall, wall2, wains, floor, motif = 'damask', decay = 0 }) {
   const pats = {
-    damask: `<path d="M20 6q9 9 0 18q-9-9 0-18M20 24v10M12 30q8 2 8 10q0-8 8-10M0 46q9 9 0 18M40 46q-9 9 0 18" fill="none" stroke="${wall2}" stroke-width="1.8"/><circle cx="20" cy="15" r="2" fill="${wall2}"/>`,
+    damask: `<path d="M20 4q11 11 0 22q-11-11 0-22M20 26v13M9 27q10 1 11 12q1-11 11-12q2 7-5 9M9 27q-2 7 5 9M0 40q11 11 0 22M40 40q-11 11 0 22" fill="none" stroke="${wall2}" stroke-width="1.7"/><path d="M20 9q5 6 0 12q-5-6 0-12M0 46q4 5 0 10M40 46q-4 5 0 10" fill="${wall2}"/>`,
     stripe: `<rect x="0" width="13" height="68" fill="${wall2}" opacity=".5"/><path d="M20 0V68M33 0V68" stroke="${wall2}" stroke-width="1"/><path d="M26 28q5 6 0 12q-5-6 0-12" fill="${wall2}"/>`,
     dots: `<circle cx="10" cy="12" r="3" fill="${wall2}"/><circle cx="30" cy="46" r="3" fill="${wall2}"/><path d="M30 8l3 5h-6zM10 42l3 5h-6z" fill="${wall2}"/>`,
   };
-  let o = `<defs><pattern id="wp" width="40" height="68" patternUnits="userSpaceOnUse">${pats[motif] || pats.damask}</pattern>${radial('vig', [[0.45, '#000', 0], [1, '#000', 0.72]], { cx: 0.5, cy: 0.46, r: 0.75 })}${grad('fshade', [[0, '#000', 0.55], [0.35, '#000', 0]])}</defs>`;
+  let o = `<defs><pattern id="wp" width="40" height="68" patternUnits="userSpaceOnUse">${pats[motif] || pats.damask}</pattern>${radial('vig', [[0.45, '#000', 0], [1, '#000', 0.72]], { cx: 0.5, cy: 0.46, r: 0.75 })}${grad('fshade', [[0, '#000', 0.62], [0.4, '#000', 0.05], [1, '#000', 0.35]])}${grad('wshade', [[0, '#000', 0.62], [0.3, '#000', 0.05], [0.75, '#000', 0], [1, '#000', 0.4]])}${defsVol()}</defs>`;
   o += `<rect width="${W}" height="${H}" fill="${wall}"/><rect width="${W}" height="340" fill="url(#wp)" opacity=".7"/>`;
+  o += stain(60, 70, 58, 34, 0.16 + decay * 0.05) + stain(330, 300, 48, 40, 0.14 + decay * 0.06) + (decay > 1 ? stain(200, 60, 80, 46, 0.26) + stain(110, 312, 60, 30, 0.24) : '');
+  o += `<rect y="24" width="${W}" height="316" fill="url(#wshade)"/>`;
+  if (decay > 0) o += crack(286, 26, 5 + decay * 3) + (decay > 1 ? crack(112, 26, 7 + decay * 3, 2) + crack(238, 210, 7, 3) : '');
+  if (decay > 2) o += path('M0 150Q14 160 8 190Q22 214 12 250L0 262ZM390 60Q372 74 380 100Q366 122 380 146L390 150Z', { fill: '#0a0807', w: 1.6 });
   o += rect(-6, -6, W + 12, 30, { fill: wains }) + hatch(0, 0, W, 22, { op: 0.3 });
   o += rect(-6, 338, W + 12, 12, { fill: wains });
   o += rect(-6, 350, W + 12, 88, { fill: wains, w: 1 });
-  for (let i = 0; i < 6; i++) o += rect(6 + i * 65, 360, 54, 62, { w: 1.4, stroke: '#0008' }) + hatch(8 + i * 65, 362, 50, 14, { op: 0.25 });
+  for (let i = 0; i < 6; i++) o += rect(6 + i * 65, 360, 54, 62, { w: 1.4, stroke: '#0008' }) + sheen(6 + i * 65, 360, 54, 62) + hatch(8 + i * 65, 362, 50, 14, { op: 0.25 });
   o += rect(-6, 428, W + 12, 10, { fill: wains });
   o += `<rect y="438" width="${W}" height="124" fill="${floor}"/>`;
   for (let i = -7; i <= 7; i++) o += line([[195 + i * 34, 438], [195 + i * 78, 562]], { w: 1.3, stroke: '#0009' });
   for (const [x, y, l] of [[20, 470, 60], [130, 492, 50], [250, 462, 45], [300, 520, 70], [60, 535, 70], [190, 548, 60]]) o += line([[x, y], [x + l, y]], { w: 1, stroke: '#0007' });
-  return o + `<rect y="438" width="${W}" height="124" fill="url(#fshade)"/>`;
+  if (decay > 1) o += line([[150, 470], [172, 486], [166, 505], [196, 530]], { w: 1.6 }) + line([[172, 486], [204, 492]], { w: 1.2 });
+  return o + `<rect y="438" width="${W}" height="124" fill="url(#fshade)"/>` + web(0, 24, 1 + decay * 0.12) + web(W, 24, 0.8 + decay * 0.15, -1);
 }
 export const vignette = () => `<rect width="${W}" height="${H}" fill="url(#vig)" pointer-events="none"/>`;
 /** 물건을 가까이 볼 때의 배경 */
-export const closeup = (c1, c2) => `<defs>${radial('cu', [[0, c1], [1, c2]], { cx: 0.5, cy: 0.42, r: 0.75 })}</defs><rect width="${W}" height="${H}" fill="url(#cu)"/>${hatch(0, 0, W, H, { gap: 15, op: 0.1, slant: 0.35 })}`;
+export const closeup = (c1, c2) => `<defs>${radial('cu', [[0, c1], [1, c2]], { cx: 0.5, cy: 0.42, r: 0.75 })}${defsVol()}</defs><rect width="${W}" height="${H}" fill="url(#cu)"/>${hatch(0, 0, W, H, { gap: 15, op: 0.1, slant: 0.35 })}`;
 export const paper = (x, y, w, h, o = {}) => rect(x + 5, y + 6, w, h, { fill: '#0007', stroke: 'none' }) + rect(x, y, w, h, { fill: '#d9c9a3', ...o }) + hatch(x + 4, y + h - 26, w - 10, 22, { op: 0.12, gap: 5 });
 export const lines = (x, y, arr, o = {}) => arr.map((s, i) => text(x, y + i * (o.lh || 30), s, { 'font-size': 18, ...o, lh: undefined })).join('');
 

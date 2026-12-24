@@ -78,6 +78,11 @@ const S = {
   bird: (t) => [0, 0.14, 0.34, 0.45].forEach((d, i) => tone(t + d, 2500 + i * 250, 0.09, 0.12, 'sine', 3400 - i * 200)),
   wings: (t) => { for (let i = 0; i < 8; i++) hiss(t + i * 0.09, 0.07, 700, 0.35, 'bandpass', 1, 0.015); },
   shatter: (t) => { hiss(t, 0.5, 5000, 0.5, 'highpass'); for (let i = 0; i < 10; i++) tone(t + Math.random() * 0.5, 2500 + Math.random() * 4000, 0.18, 0.07); },
+  heartbeat: (t) => [0, 0.28, 1.1, 1.38, 2.1, 2.38].forEach((d, i) => tone(t + d, 58, 0.2, i % 2 ? 0.45 : 0.75, 'sine', 36)),
+  breath: (t) => { hiss(t, 1.1, 700, 0.28, 'bandpass', 1.4, 0.5, 1300); hiss(t + 1.7, 1.5, 1100, 0.3, 'bandpass', 1.4, 0.3, 380); },
+  scrape: (t) => { for (let i = 0; i < 16; i++) hiss(t + i * 0.11 + Math.random() * 0.04, 0.12, 900 + Math.random() * 900, 0.2, 'bandpass', 7, 0.02); },
+  lullaby: (t) => [659, 587, 523, 587, 494, 466].forEach((f, i) => bell(t + i * (0.42 + i * 0.045), f * (1 - i * 0.006), 0.12, 1.5)),
+  roll: (t) => { hiss(t, 1.7, 480, 0.3, 'bandpass', 4, 0.2, 260); for (let i = 0; i < 9; i++) tone(t + i * (0.12 + i * 0.009), 190 - i * 6, 0.05, 0.16, 'triangle'); },
   unlock: (t) => { S.click(t); S.click(t + 0.16); tone(t + 0.3, 110, 0.18, 0.5); },
 };
 export const names = Object.keys(S);
@@ -107,8 +112,12 @@ export function ambience(mood) {
     const scale = [220, 233, 330, 349, 415];
     timer = setInterval(() => { if (Math.random() < 0.3) note(scale[Math.floor(Math.random() * 5)], true); }, 5200);
   }
-  amb = { mood, out, nodes, timer };
+  // 이야기가 깊어질수록 커지는 불협화음
+  const deep = ac.createGain(); deep.gain.value = 0; deep.connect(out);
+  for (const f of [41.2, 58.3, 87.1, 123.9]) { const o = ac.createOscillator(), v = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = f; v.gain.value = 0.014; const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 240; o.connect(lp).connect(v).connect(deep); lfo(o.frequency, 0.06 + f / 900, f * 0.012); o.start(); nodes.push(o); }
+  amb = { mood, out, nodes, timer, deep };
 }
+export function dread(level) { if (amb && amb.level !== level) { amb.level = level; amb.deep.gain.setTargetAtTime(level, T(), 3); } }
 export function stopAmbience() {
   if (!amb) return;
   const a = amb; amb = null;
