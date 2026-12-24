@@ -25,7 +25,7 @@ for (const m of scenarios) test(m.id, async () => {
     const stages = new Set();
     for (const [st, type, data] of scn.walkthrough(g.s)) {
       stages.add(scn.stage(g.s));
-      if (seed <= 4) for (const id of held) for (const focus of [null, ...(seed <= 4 && n === 4 ? scn.closeups || [] : [])]) {
+      if (seed <= 4) for (const id of held) for (const focus of [null, ...(n === Math.min(4, m.players[1]) ? scn.closeups || [] : [])]) {
         const html = scn.render({ s: g.s, st: id, focus, ui: {}, now, mine: [id], load: g.load });
         assert.ok(!/NaN|undefined/.test(html), `그림 오류 stage ${scn.stage(g.s)}`);
       }

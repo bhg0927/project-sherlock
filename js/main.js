@@ -30,6 +30,7 @@ const hero = () => {
 };
 const dev = new URLSearchParams(location.search).has('dev'); // 점검용: 숨긴 시나리오도 보인다
 const shown = list.filter((s) => dev || !s.hidden);
+const headcount = ([a, b]) => (a === b ? `<b class="only">${a}인용</b>` : `${a}~${b}명`);
 const room = () => cleanCode(new URLSearchParams(location.search).get('r'));
 
 async function home(msg = '') {
@@ -40,7 +41,7 @@ async function home(msg = '') {
   app.innerHTML = `<main class="menu"><div class="hero">${hero()}</div><div><h1>프로젝트 셜록</h1><p class="muted">각자의 폰, 각자의 방. 말로만 단서를 나누는 방탈출.</p></div>
     <p class="err" role="alert">${esc(msg)}</p>
     ${code && canMultiplay() ? `<label>닉네임<input id="name" maxlength="12" autocomplete="nickname" value="${esc(store.get('name') || '')}"></label><button class="btn" id="join">${esc(code)} 방에 들어가기</button><button class="btn alt" id="away">다른 게임 하기</button>` : `
-    <h2>시나리오</h2>${shown.map((s) => `<button class="card" data-s="${s.id}" aria-pressed="${s.id === pick}"><b>${esc(s.title)}</b> <span class="muted">${esc(s.tag || '')}</span><small>${esc(s.blurb)}</small>${s.level ? `<small class="level" role="img" aria-label="난이도 5점 중 ${s.level}점">난이도 <i>${'★'.repeat(s.level)}</i>${'☆'.repeat(5 - s.level)}</small>` : ''}<small>${s.players[0]}~${s.players[1]}명 · ${esc(s.minutes)} · ${s.mood === 'bright' ? '밝은 분위기' : '음산한 분위기'}</small></button>`).join('')}
+    <h2>시나리오</h2>${shown.map((s) => `<button class="card" data-s="${s.id}" aria-pressed="${s.id === pick}"><b>${esc(s.title)}</b> <span class="muted">${esc(s.tag || '')}</span><small>${esc(s.blurb)}</small>${s.level ? `<small class="level" role="img" aria-label="난이도 5점 중 ${s.level}점">난이도 <i>${'★'.repeat(s.level)}</i>${'☆'.repeat(5 - s.level)}</small>` : ''}<small>${headcount(s.players)} · ${esc(s.minutes)} · ${s.mood === 'bright' ? '밝은 분위기' : '음산한 분위기'}</small></button>`).join('')}
     ${canMultiplay() ? `<label>닉네임<input id="name" maxlength="12" autocomplete="nickname" value="${esc(store.get('name') || '')}"></label><button class="btn" id="make">함께 할 방 만들기</button>
     <div class="row"><input id="code" maxlength="5" placeholder="방 코드" aria-label="방 코드" autocapitalize="characters" autocomplete="off"><button class="btn alt" id="go">코드로 입장</button></div>` : '<p class="note">함께 하기는 Firebase 연결 후 열립니다. 지금은 혼자 체험만 할 수 있습니다.</p>'}
     <button class="btn ${canMultiplay() ? 'alt' : ''}" id="solo">혼자 체험하기</button>
@@ -98,10 +99,10 @@ function sync() {
 
 // ── 대기실 ────────────────────────────────
 async function lobby() {
-  const meta = list.find((s) => s.id === game.scenarioId);
+  const meta = list.find((s) => s.id === game.scenarioId), [min, most] = meta.players, max = Math.min(MAX_PLAYERS, most);
   const url = `${location.origin}${location.pathname}?r=${net.code}`;
   if (!$('.lobby')) {
-    app.innerHTML = `<main class="menu lobby"><div><p class="muted">${esc(meta.title)}</p><h1>모두 모이는 중</h1></div><div class="code">${esc(net.code)}</div><div class="qr"></div>
+    app.innerHTML = `<main class="menu lobby"><div><p class="muted">${esc(meta.title)}${min === most ? ` · ${most}인용` : ''}</p><h1>모두 모이는 중</h1></div><div class="code">${esc(net.code)}</div><div class="qr"></div>
       <div class="row"><button class="btn alt" id="share">초대 링크 보내기</button></div><h2>참가자 <span id="cnt"></span></h2><ul class="people"></ul>
       <p class="note">서로 목소리가 들리는 곳에 모여 주세요. 화면은 보여주지 말고 말로만 설명하는 것이 규칙입니다. 소리를 켜면 더 재미있습니다.</p>
       <p class="err" role="alert"></p><button class="btn" id="begin">모두 모였으면 시작</button><button class="btn alt" id="quit">나가기</button></main>`;
@@ -112,10 +113,10 @@ async function lobby() {
     $('#quit').onclick = () => leave();
     $('#begin').onclick = async () => {
       const uids = online().map(([u]) => u);
-      if (uids.length > MAX_PLAYERS) { $('.err').textContent = `최대 ${MAX_PLAYERS}명까지 할 수 있습니다.`; return; }
+      if (uids.length > max) { $('.err').textContent = min === most ? `${max}인용 시나리오입니다. ${max}명만 남고 나머지는 나가 주세요.` : `최대 ${max}명까지 할 수 있습니다.`; return; }
       if (uids.length < 2) { $('.err').textContent = '두 명 이상 모여야 시작할 수 있습니다.'; return; }
       const seed = newSeed();
-      try { await net.transact((cur) => (cur.status === 'lobby' ? newGame(scn, { scenarioId: cur.scenarioId, seed, uids, now: net.now() }) : null)); } catch (e) { $('.err').textContent = `시작하지 못했습니다. ${e.message}`; }
+      try { await net.transact((cur) => (cur.status === 'lobby' && uids.length <= max ? newGame(scn, { scenarioId: cur.scenarioId, seed, uids, now: net.now() }) : null)); } catch (e) { $('.err').textContent = `시작하지 못했습니다. ${e.message}`; }
     };
     import('../vendor/qr.js').then(({ default: qr }) => { const q = qr(0, 'M'); q.addData(url); q.make(); const el = $('.qr'); if (el) el.innerHTML = q.createSvgTag({ scalable: true, margin: 0 }); });
   }
@@ -125,12 +126,15 @@ async function lobby() {
 }
 function takeover() {
   const rooms = (ids) => ids.map((id) => scn.stations.find((x) => x.id === id).name).join(', ');
-  const seats = Object.entries(game.seats).map(([u, ids]) => ({ u, ids, whole: !players[u]?.online }));
-  app.innerHTML = `<main class="menu"><h1>이미 시작한 방입니다</h1><p>끊긴 자리를 이어받거나, 진행 중인 사람과 방을 나눠 쓸 수 있습니다.</p><p class="err" role="alert"></p>${seats.map((x, i) => `<button class="card" data-i="${i}" ><b>${esc(players[x.u]?.name || '빈자리')}</b><small>${esc(rooms(x.ids))} · ${x.whole ? '눌러서 이어받기' : x.ids.length > 1 ? '눌러서 방 하나 나눠 받기' : '눌러서 같은 방에 함께 들어가기'}</small></button>`).join('')}<button class="btn alt" id="quit">나가기</button></main>`;
+  // 정원이 찬 시나리오에서는 끊긴 자리만 이어받을 수 있다
+  const full = Object.keys(game.seats).length >= limit();
+  const seats = Object.entries(game.seats).map(([u, ids]) => ({ u, ids, whole: !players[u]?.online })).filter((x) => x.whole || !full);
+  app.innerHTML = `<main class="menu"><h1>이미 시작한 방입니다</h1><p>${!full ? '끊긴 자리를 이어받거나, 진행 중인 사람과 방을 나눠 쓸 수 있습니다.' : seats.length ? '접속이 끊긴 자리를 이어받을 수 있습니다.' : `${limit()}명이 모두 자리에 있어 들어갈 수 없습니다.`}</p><p class="err" role="alert"></p>${seats.map((x, i) => `<button class="card" data-i="${i}" ><b>${esc(players[x.u]?.name || '빈자리')}</b><small>${esc(rooms(x.ids))} · ${x.whole ? '눌러서 이어받기' : x.ids.length > 1 ? '눌러서 방 하나 나눠 받기' : '눌러서 같은 방에 함께 들어가기'}</small></button>`).join('')}<button class="btn alt" id="quit">나가기</button></main>`;
   $('#quit').onclick = () => leave();
   app.querySelectorAll('[data-i]').forEach((b) => { const x = seats[b.dataset.i]; b.onclick = () => move(x.u, x.whole).catch((e) => { $('.err').textContent = e.message; }); });
 }
-const move = (from, whole) => net.transact((g) => claim(g, me, from, whole));
+const limit = () => list.find((s) => s.id === game.scenarioId).players[1];
+const move = (from, whole) => net.transact((g) => (whole || g.seats[me] || Object.keys(g.seats).length < limit() ? claim(g, me, from, whole) : null));
 
 // ── 게임 ─────────────────────────────────
 // 통로가 열리면 배정된 방 말고도 갈 수 있는 방이 생긴다
@@ -164,7 +168,7 @@ function openGame() {
   navigator.wakeLock?.request('screen').catch(() => {});
   paint();
   if (game.done) finish();
-  else if (net.now() - game.t0 < 20000 && told !== game.t0) { told = game.t0; story(scn.intro, () => audio.ambience(scn.mood)); } else audio.ambience(scn.mood);
+  else if (net.now() - game.t0 < 20000 && told !== game.t0) { told = game.t0; story(pagesOf(scn.intro), () => audio.ambience(scn.mood)); } else audio.ambience(scn.mood);
   const loop = setInterval(() => {
     if (view !== v) { clearInterval(loop); return; }
     const t = Math.max(0, Math.floor(((game.done || net.now()) - game.t0) / 1000));
@@ -283,6 +287,9 @@ function effect(fx) {
   setTimeout(() => el.classList.remove(`fx-${fx}`), 2100);
 }
 
+// 도입부와 결말은 자리마다 다를 수 있다
+const pagesOf = (x) => (typeof x === 'function' ? x(game.seats[me]) : x);
+
 // ── 겹쳐 뜨는 화면 ─────────────────────────
 function sheet(html, cls = '') { $('.sheet')?.remove(); const d = document.createElement('div'); d.className = `sheet ${cls}`; d.innerHTML = html; $('.game').append(d); return d; }
 function story(pages, done, cls = '') {
@@ -321,7 +328,7 @@ function finish() {
   view.ended = true;
   audio.stopAmbience(); audio.play('success');
   const t = Math.floor((game.done - game.t0) / 1000), h = Object.values(game.hint).reduce((a, b) => a + b, 0);
-  const d = sheet(`${scn.ending.map((p) => `<p>${esc(p)}</p>`).join('')}<h1>탈출 성공</h1><p>${Math.floor(t / 60)}분 ${t % 60}초 · 힌트 ${h}개</p><button class="btn">첫 화면으로</button>`, 'story dawn');
+  const d = sheet(`${pagesOf(scn.ending).map((p) => `<p>${esc(p)}</p>`).join('')}<h1>탈출 성공</h1><p>${Math.floor(t / 60)}분 ${t % 60}초 · 힌트 ${h}개</p><button class="btn">첫 화면으로</button>`, 'story dawn');
   $('button', d).onclick = () => leave();
 }
 

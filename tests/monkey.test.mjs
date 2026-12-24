@@ -12,7 +12,7 @@ for (const m of scenarios.filter((x) => x.packed)) test(`${m.id} 무작위 조�
   const src = unpack(readFileSync(new URL(`../scenarios/packed/${m.id}.txt`, import.meta.url), 'utf8'));
   const scn = (await import(`data:text/javascript;base64,${Buffer.from(src).toString('base64')}`)).default(kit);
   for (let seed = 1; seed <= 6; seed++) {
-    const base = newGame(scn, { scenarioId: m.id, seed, uids: ['a', 'b', 'c', 'd'], now: 1.8e12 });
+    const base = newGame(scn, { scenarioId: m.id, seed, uids: ['a', 'b', 'c', 'd'].slice(0, m.players[1]), now: 1.8e12 });
     const starts = [base]; let g = base, now = 1.8e12;
     for (const [st, type, data] of scn.walkthrough(base.s)) { g = apply(g, scn, { type, st, data }, (now += 500)) || g; starts.push(g); }
     const r = rng(seed * 31);
