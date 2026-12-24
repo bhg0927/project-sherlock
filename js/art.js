@@ -4,7 +4,10 @@ export const INK = '#17110f';
 const f = (n) => Math.round(n * 10) / 10;
 const hash = (xs) => { let h = 2166136261; for (const x of xs) h = Math.imul(h ^ Math.round(x * 10), 16777619); return h >>> 0; };
 export const attrs = (o = {}) => Object.entries(o).map(([k, v]) => (v === undefined || v === false || v === null ? '' : ` ${k}="${v}"`)).join('');
-const styl = ({ fill = 'none', stroke = INK, w = 2.2, j, ...rest }) => attrs({ fill, stroke, 'stroke-width': w, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', ...rest });
+let nib = 1;
+/** 방 그림의 검은 외곽선 굵기 배율. 확대 화면은 1로 둔다 */
+export const pen = (k) => { nib = k; };
+const styl = ({ fill = 'none', stroke = INK, w = 2.2, j, ...rest }) => attrs({ fill, stroke, 'stroke-width': stroke === INK && w <= 3.2 ? f(w * nib) : w, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', ...rest });
 
 function wob(pts, closed, j) {
   const r = rng(hash(pts.flat()));
@@ -137,3 +140,53 @@ export function symbol(name, x, y, s, fill = INK, stroke = INK) {
   };
   return `<g transform="translate(${x} ${y}) scale(${s})">${d[name] || ''}</g>`;
 }
+
+// ── 세밀한 실내 ─────────────────────────────
+/** 나무, 금, 황동, 유리 갓 등 재질 그라데이션. hall()이 함께 넣는다 */
+export const defsRich = () => grad('wood', [[0, '#2c160d'], [0.12, '#7c4a2b'], [0.3, '#5e3520'], [0.7, '#432414'], [1, '#1c0e08']], { x2: 1, y2: 0 }) + grad('gold', [[0, '#f0d084'], [0.3, '#ad7c2d'], [0.6, '#664215'], [1, '#d0a048']], { x2: 1, y2: 1 })
+  + radial('brass', [[0, '#fff0b4'], [0.35, '#d19d3f'], [1, '#573610']], { cx: 0.62, cy: 0.33, r: 0.75 }) + grad('gshade', [[0, '#fff3c4'], [0.6, '#f0b95a'], [1, '#a86524']]) + radial('soft', [[0, '#000', 0.85], [0.55, '#000', 0.45], [1, '#000', 0]])
+  + grad('drop', [[0, '#000', 0.6], [1, '#000', 0]], { x2: 1, y2: 0 });
+/** 물건 뒤 벽에 지는 부드러운 그림자 */
+export const cast = (x, y, w, h) => `<rect x="${x + w}" y="${y + 8}" width="16" height="${h}" fill="url(#drop)" pointer-events="none"/><ellipse cx="${x + w / 2}" cy="${y + h}" rx="${w * 0.62}" ry="11" fill="url(#soft)" pointer-events="none"/>`;
+/** 나뭇결 */
+export const grain = (x, y, w, h, n = 7) => { const r = rng(hash([x, y, w, h, n])); let d = ''; for (let i = 0; i < n; i++) { const u = x + ((i + 0.3 + r() * 0.5) * w) / n; d += `M${f(u)} ${f(y + 2 + r() * h * 0.2)}q${f(r() * 5 - 2.5)} ${f(h * 0.4)} 0 ${f(h * (0.6 + r() * 0.18))}`; } return `<path d="${d}" stroke="#1a0c06" stroke-width=".9" opacity=".6" fill="none" pointer-events="none"/>`; };
+/** 안으로 파인 문판 */
+export const panel = (x, y, w, h, b = 6) => `<path d="M${x} ${y}h${w}v${h}h${-w}z" fill="#190c06"/><path d="M${x} ${y + h}h${w}l${-b} ${-b}h${-(w - 2 * b)}z" fill="#744628"/><path d="M${x} ${y}v${h}l${b} ${-b}v${-(h - 2 * b)}z" fill="#8a5531"/><rect x="${x + b}" y="${y + b}" width="${w - 2 * b}" height="${h - 2 * b}" fill="#4a2919"/>` + grain(x + b, y + b, w - 2 * b, h - 2 * b, 7);
+
+/** 섬세한 방 골격. room()과 같은 자리에 벽, 몰딩, 징두리판, 마루를 그린다 */
+export function hall({ wall, wall2, wains, floor, motif = 'damask', decay = 0 }) {
+  const r = rng(hash([wall.length, decay, parseInt(wall.slice(1), 16) % 9973]));
+  const pats = {
+    damask: `<g fill="none" stroke="${wall2}" stroke-width="1.3"><path d="M22 3q14 15 0 31q-14-16 0-31M22 34v12M8 28q12 2 14 14q2-12 14-14q3 9-6 12M8 28q-3 9 6 12M0 40q14 15 0 31M44 40q-14 15 0 31"/></g><path d="M22 10q7 8 0 17q-7-9 0-17M0 47q6 8 0 17M44 47q-6 8 0 17" fill="${wall2}"/><circle cx="22" cy="50" r="2.4" fill="${wall2}"/>`,
+    stripe: `<rect width="13" height="74" fill="${wall2}" opacity=".4"/><path d="M14.5 0V74M42.500 0V74" stroke="${wall2}" stroke-width=".9"/><path d="M28 22q8 9 0 20q-8-11 0-20M28 42v9M21 48q6 0 7 7q1-7 7-7" fill="none" stroke="${wall2}" stroke-width="1.2"/><path d="M28 27q4 5 0 10q-4-5 0-10" fill="${wall2}"/>`,
+  };
+  let o = `<defs><pattern id="wp" width="44" height="74" patternUnits="userSpaceOnUse">${pats[motif] || pats.damask}</pattern>${radial('vig', [[0.4, '#000', 0], [0.78, '#000', 0.42], [1, '#000', 0.88]], { cx: 0.53, cy: 0.46, r: 0.78 })}${grad('fshade', [[0, '#000', 0.7], [0.4, '#000', 0.08], [1, '#000', 0.5]])}${grad('wshade', [[0, '#000', 0.66], [0.32, '#000', 0.08], [0.75, '#000', 0], [1, '#000', 0.45]])}${defsVol()}${defsRich()}</defs>`;
+  o += `<rect width="${W}" height="${H}" fill="${wall}"/><rect width="${W}" height="342" fill="url(#wp)" opacity=".42"/>`;
+  for (const [x, y, rx, ry] of [[40, 70, 110, 80], [350, 285, 90, 100], [190, 40, 190, 40], ...(decay > 1 ? [[120, 320, 110, 60], [250, 90, 120, 70]] : [])]) o += `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="url(#soft)" opacity="${0.55 + decay * 0.08}"/>`;
+  let d = ''; for (let i = 0; i < 12 + decay * 7; i++) { const x = r() * W; d += `M${f(x)} ${f(36 + r() * 60)}q${f(r() * 3 - 1.5)} 40 ${f(r() * 4 - 2)} ${f(50 + r() * (70 + decay * 25))}`; }
+  o += `<path d="${d}" stroke="#0a0b08" stroke-width="2" opacity="${0.16 + decay * 0.05}" fill="none"/><rect y="24" width="${W}" height="318" fill="url(#wshade)"/>`;
+  if (decay > 0) o += crack(286, 34, 5 + decay * 3) + (decay > 1 ? crack(112, 34, 7 + decay * 3, 2) + crack(238, 210, 7, 3) : '');
+  if (decay > 2) o += path('M0 150Q14 160 8 190Q22 214 12 250L0 262ZM390 60Q372 74 380 100Q366 122 380 146L390 150Z', { fill: '#0a0807', w: 1.6 }) + path('M12 158q14 20 5 38q12 20 3 48', { stroke: '#cbbf9c', w: 1, opacity: 0.35 });
+  // 천장 몰딩
+  o += `<rect width="${W}" height="34" fill="${wains}"/><path d="M0 21h390M0 33h390" stroke="#fff" stroke-opacity=".22" stroke-width="2"/><path d="M0 25h390" stroke="#000" stroke-opacity=".6" stroke-width="5"/>`;
+  let t = '', t2 = ''; for (let x = 4; x < W; x += 15) { t += `M${x} 6h9v10q-4.5 5-9 0z`; t2 += `M${x + 7.5} 7v8`; }
+  o += `<path d="${t}" fill="#fff" fill-opacity=".09" stroke="#000" stroke-width=".8"/><path d="${t2}" stroke="#fff" stroke-opacity=".25"/>`;
+  // 징두리판
+  o += `<rect y="342" width="${W}" height="100" fill="${wains}"/><rect y="340" width="${W}" height="5" fill="${wains}"/><rect y="340" width="${W}" height="1.5" fill="#fff" fill-opacity=".2"/><rect y="345" width="${W}" height="6" fill="#000" fill-opacity=".5"/>`;
+  for (let i = 0; i < 6; i++) { const x = 5 + i * 65; o += `<rect x="${x}" y="360" width="55" height="66" fill="#000" fill-opacity=".5"/><path d="M${x + 51} 364v58l-6-6v-46zM${x + 4} 422h47l-6-6h-35z" fill="#fff" fill-opacity=".14"/><rect x="${x + 10}" y="370" width="35" height="46" fill="${wains}"/>${grain(x + 10, 370, 35, 46, 5)}`; }
+  o += `<rect y="430" width="${W}" height="12" fill="${wains}"/><rect y="430" width="${W}" height="1.5" fill="#fff" fill-opacity=".25"/>`;
+  // 마루
+  o += `<rect y="442" width="${W}" height="120" fill="${floor}"/>`; let a = '', b = '', c = '';
+  for (let i = -9; i <= 9; i++) { a += `M${195 + i * 27} 442L${195 + i * 66} 562`; b += `M${197 + i * 27} 442L${198.5 + i * 66} 562`; for (let k = 0; k < 2; k++) { const u = r(), y = 442 + 118 * u, x = 195 + (i + 0.5) * (27 + 39 * u); c += `M${f(x - 12 * (0.4 + u))} ${f(y)}h${f(24 * (0.4 + u))}`; } }
+  o += `<path d="${a}${c}" stroke="#080403" stroke-width="1.4"/><path d="${b}" stroke="#fff" stroke-opacity=".13" stroke-width=".8"/>`;
+  if (decay > 1) o += line([[150, 470], [172, 486], [166, 505], [196, 530]], { w: 1.8 }) + line([[172, 486], [204, 492]], { w: 1.4 });
+  return o + `<rect y="442" width="${W}" height="120" fill="url(#fshade)"/>` + web(0, 34, 1.1 + decay * 0.12) + web(W, 34, 0.8 + decay * 0.15, -1);
+}
+/** 도입부와 엔딩의 무대 커튼 */
+export const curtain = (c = '#2b0d10', c2 = '#250b0e') => {
+  const gold = '#a87838', r = rng(5); let o = '';
+  for (const k of [1, -1]) o += `<g transform="translate(${k > 0 ? 0 : 390} 0) scale(${k} 1)">${path('M-4 0H40Q46 110 20 190Q32 214 14 240V900H-4Z', { fill: c2, stroke: '#000', w: 2 })}${path('M10 6Q14 100 4 186M20 6Q26 100 9 188M31 4Q37 104 14 190M8 246V900', { stroke: '#6b2428', w: 1.5 })}${path('M-4 184L26 192L22 201L-4 196Z', { fill: gold, stroke: '#000', w: 1 })}</g>`;
+  o += path('M-6-6H396V26Q360 74 316 28Q290 68 250 26Q222 62 195 26Q168 62 140 26Q100 68 74 28Q30 74-6 26Z', { fill: c, stroke: '#000', w: 2 }) + path('M-6 22Q30 69 74 24Q100 63 140 22Q168 57 195 22Q222 57 250 22Q290 63 316 24Q360 69 396 22', { stroke: gold, w: 1.8 });
+  let d = ''; for (let i = 0; i < 30; i++) d += `M${i * 13.5} 0q${f(r() * 6 - 3)} 18 ${f(r() * 4 - 2)} ${f(28 + r() * 10)}`;
+  return `<svg class="curtain" viewBox="0 0 390 700" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${o}<path d="${d}" stroke="#0e0304" stroke-width="2.5" opacity=".5" fill="none"/></svg>`;
+};
