@@ -290,7 +290,6 @@ function story(pages, done, cls = '') {
   const step = () => {
     if (i >= pages.length) { $('.sheet')?.remove(); done(); return; }
     const d = sheet(`<p>${esc(pages[i++])}</p><button class="btn alt">${i < pages.length ? '계속' : '시작한다'}</button>`, `story ${cls}`);
-    if (scn.mood === 'dark') d.insertAdjacentHTML('afterbegin', art.curtain());
     $('button', d).onclick = () => { audio.play('page'); step(); };
   };
   step();
@@ -323,7 +322,6 @@ function finish() {
   audio.stopAmbience(); audio.play('success');
   const t = Math.floor((game.done - game.t0) / 1000), h = Object.values(game.hint).reduce((a, b) => a + b, 0);
   const d = sheet(`${scn.ending.map((p) => `<p>${esc(p)}</p>`).join('')}<h1>탈출 성공</h1><p>${Math.floor(t / 60)}분 ${t % 60}초 · 힌트 ${h}개</p><button class="btn">첫 화면으로</button>`, 'story dawn');
-  if (scn.mood === 'dark') d.insertAdjacentHTML('afterbegin', art.curtain());
   $('button', d).onclick = () => leave();
 }
 
