@@ -1,0 +1,49 @@
+// 규칙 자동 점검: 모든 시나리오 × 1~6명 × 여러 무작위 정답이 끝까지 풀리는지 확인. 내용은 출력하지 않습니다.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { scenarios } from '../scenarios/index.js';
+import { newGame, apply } from '../js/engine.js';
+import { kit, unpack } from '../js/loader.js';
+import { names as sounds } from './sounds.mjs';
+
+async function get(m) {
+  if (!m.packed) return (await import(`../scenarios/${m.id}.js`)).default(kit);
+  const src = unpack(readFileSync(new URL(`../scenarios/packed/${m.id}.txt`, import.meta.url), 'utf8'));
+  return (await import(`data:text/javascript;base64,${Buffer.from(src).toString('base64')}`)).default(kit);
+}
+for (const m of scenarios) test(m.id, async () => {
+  const scn = await get(m), ids = scn.stations.map((s) => s.id);
+  for (let n = m.players[0]; n <= m.players[1]; n++) for (let seed = 1; seed <= 60; seed++) {
+    const uids = [...Array(n)].map((_, i) => `p${i}`);
+    let g = newGame(scn, { scenarioId: m.id, seed: seed * 7919, uids, now: 1.8e12 }), now = 1.8e12;
+    const held = new Set(Object.values(g.seats).flat());
+    // 아무도 맡지 않은 자리가 있으면 이 인원으로는 못 푼다
+    const need = scn.walkthrough(g.s).map((x) => x[0]);
+    assert.ok([...need].every((s) => held.has(s) && ids.includes(s)), `${n}명: 빈 자리`);
+    const stages = new Set();
+    for (const [st, type, data] of scn.walkthrough(g.s)) {
+      stages.add(scn.stage(g.s));
+      for (const id of held) for (const mine of [[id]]) {
+        const html = scn.render({ s: g.s, st: id, focus: null, ui: {}, now, mine, load: g.load });
+        assert.ok(!/NaN|undefined/.test(html), `그림 오류 stage ${scn.stage(g.s)}`);
+      }
+      assert.ok(scn.hints(g.s).length >= 2, '힌트 부족');
+      const next = apply(g, scn, { type, st, data }, (now += 500));
+      assert.ok(next, `행동이 무시됨 stage ${scn.stage(g.s)}`);
+      g = JSON.parse(JSON.stringify(next));
+    }
+    assert.ok(g.done, `${n}명 seed ${seed}: 끝나지 않음`);
+    assert.equal(stages.size, scn.stages);
+    assert.ok(JSON.stringify(g).length < 60000);
+    for (const e of g.ev) assert.ok(!e.sfx || sounds.includes(e.sfx), `없는 소리 ${e.sfx}`);
+  }
+});
+test('힌트는 같은 순간 두 번 눌러도 하나만 열린다', async () => {
+  const scn = await get(scenarios[0]);
+  const g = newGame(scn, { scenarioId: 'x', seed: 1, uids: ['a', 'b'], now: 0 });
+  const h = { type: '@hint', data: { stage: 1, have: 0 } };
+  const g2 = apply(g, scn, h, 1);
+  assert.equal(g2.hint[1], 1);
+  assert.equal(apply(g2, scn, h, 2), null);
+});

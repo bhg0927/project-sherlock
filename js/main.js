@@ -1,0 +1,304 @@
+import { newGame, apply, claim, MAX_PLAYERS } from './engine.js';
+import { newSeed } from './rng.js';
+import { LocalNet, FirebaseNet, canMultiplay, cleanCode } from './net.js';
+import { load, list, kit } from './loader.js';
+import * as audio from './audio.js';
+
+const app = document.getElementById('app');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const $ = (q, el = app) => el.querySelector(q);
+const store = { get: (k) => { try { return localStorage.getItem(`sherlock:${k}`); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(`sherlock:${k}`, v); } catch { /* 저장 불가 환경 */ } } };
+const uid = (() => { let u = store.get('uid'); if (!u) { u = [...crypto.getRandomValues(new Uint32Array(3))].map((n) => n.toString(36)).join(''); store.set('uid', u); } return u; })();
+
+addEventListener('pointerdown', audio.unlock, { capture: true });
+addEventListener('click', audio.unlock, { capture: true });
+
+let net = null, scn = null, me = null, game = null, players = {}, view = null, watching = false, told = 0;
+const online = () => Object.entries(players).filter(([, p]) => p.online && p.name).sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
+
+// ── 시작 화면 ─────────────────────────────
+const { art } = kit;
+const hero = () => {
+  const { rect, path, ell, glow, hatch, line } = art;
+  let o = `<rect width="390" height="260" fill="#232c33"/>${glow('moon', 290, 62, 120, '#d7d3ab', 0.5)}${ell(290, 62, 26, 26, { fill: '#d9d4b4', stroke: 'none' })}`;
+  o += path('M0 210Q60 150 120 186Q200 140 270 180Q330 150 390 190V260H0Z', { fill: '#161d20', stroke: 'none' });
+  o += rect(120, 92, 150, 130, { fill: '#2f2523', w: 3 }) + path('M106 96L150 44H240L284 96Z', { fill: '#191416', w: 3 }) + rect(178, 22, 34, 50, { fill: '#2f2523', w: 3 }) + path('M172 24L195-4L218 24Z', { fill: '#191416', w: 3 }) + ell(195, 46, 11, 11, { fill: '#d9c9a3' }) + line([[195, 46], [195, 39]], { w: 2 }) + line([[195, 46], [200, 49]], { w: 2 }) + hatch(122, 96, 146, 122, { op: 0.4 });
+  for (const [x, y, on] of [[134, 112, 1], [226, 112, 0], [134, 166, 0], [226, 166, 1]]) o += rect(x, y, 28, 36, { fill: on ? '#e0a84f' : '#12100f' }) + line([[x + 14, y], [x + 14, y + 36]], { w: 2 }) + line([[x, y + 18], [x + 28, y + 18]], { w: 2 });
+  o += rect(180, 172, 30, 50, { fill: '#110d0c' }) + path('M0 222H390V262H0Z', { fill: '#0f1213', stroke: 'none' });
+  for (const [x, k] of [[46, 1], [340, -1]]) o += path(`M${x} 236Q${x + 6 * k} 170 ${x - 4 * k} 116M${x + 2} 176Q${x + 26 * k} 156 ${x + 34 * k} 122M${x} 156Q${x - 22 * k} 140 ${x - 26 * k} 112`, { w: 6, stroke: '#0d0f10' });
+  return `<svg viewBox="0 0 390 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${o}</svg>`;
+};
+const room = () => cleanCode(new URLSearchParams(location.search).get('r'));
+
+async function home(msg = '') {
+  const code = room();
+  view = null;
+  let pick = list[0].id;
+  const solo = new LocalNet().read();
+  app.innerHTML = `<main class="menu"><div class="hero">${hero()}</div><div><h1>프로젝트 셜록</h1><p class="muted">각자의 폰, 각자의 방. 말로만 단서를 나누는 방탈출.</p></div>
+    <p class="err" role="alert">${esc(msg)}</p>
+    ${code && canMultiplay() ? `<label>닉네임<input id="name" maxlength="12" autocomplete="nickname" value="${esc(store.get('name') || '')}"></label><button class="btn" id="join">${esc(code)} 방에 들어가기</button><button class="btn alt" id="away">다른 게임 하기</button>` : `
+    <h2>시나리오</h2>${list.map((s) => `<button class="card" data-s="${s.id}" aria-pressed="${s.id === pick}"><b>${esc(s.title)}</b> <span class="muted">${esc(s.tag || '')}</span><small>${esc(s.blurb)}</small><small>${s.players[0]}~${s.players[1]}명 · ${esc(s.minutes)} · ${s.mood === 'bright' ? '밝은 분위기' : '음산한 분위기'}</small></button>`).join('')}
+    ${canMultiplay() ? `<label>닉네임<input id="name" maxlength="12" autocomplete="nickname" value="${esc(store.get('name') || '')}"></label><button class="btn" id="make">함께 할 방 만들기</button>
+    <div class="row"><input id="code" maxlength="5" placeholder="방 코드" aria-label="방 코드" autocapitalize="characters" autocomplete="off"><button class="btn alt" id="go">코드로 입장</button></div>` : '<p class="note">함께 하기는 Firebase 연결 후 열립니다. 지금은 혼자 체험만 할 수 있습니다.</p>'}
+    <button class="btn ${canMultiplay() ? 'alt' : ''}" id="solo">혼자 체험하기</button>
+    ${solo && !solo.done ? '<button class="btn alt" id="resume">혼자 하던 게임 이어하기</button>' : ''}`}</main>`;
+  const err = (e) => { const el = $('.err'); if (el) el.textContent = e.message || e; };
+  const busy = (b, fn) => b?.addEventListener('click', async () => { b.disabled = true; try { await fn(); } catch (e) { console.error(e); err(e); } b.disabled = false; });
+  const nick = () => { const n = $('#name').value.trim(); if (!n) throw new Error('닉네임을 입력해 주세요.'); store.set('name', n); return n; };
+  const soloBtn = () => { const b = $('#solo'); if (b) b.hidden = !list.find((s) => s.id === pick).solo; };
+  app.querySelectorAll('[data-s]').forEach((b) => b.addEventListener('click', () => { pick = b.dataset.s; app.querySelectorAll('[data-s]').forEach((x) => x.setAttribute('aria-pressed', x === b)); soloBtn(); }));
+  soloBtn();
+  busy($('#solo'), async () => {
+    const s = await load(pick), n = new LocalNet();
+    await n.create(newGame(s, { scenarioId: pick, seed: newSeed(), uids: ['me'], now: Date.now() }));
+    start(n, 'me');
+  });
+  busy($('#resume'), async () => start(new LocalNet(), 'me'));
+  busy($('#make'), async () => {
+    const name = nick();
+    const n = await FirebaseNet.create({ v: 1, status: 'lobby', scenarioId: pick });
+    history.replaceState(null, '', `?r=${n.code}`);
+    await n.join(uid, name, onStatus); start(n, uid);
+  });
+  const enter = async (c) => {
+    const name = nick(), n = await FirebaseNet.open(c);
+    if (!n) throw new Error('그런 방이 없습니다. 코드를 확인해 주세요.');
+    history.replaceState(null, '', `?r=${c}`);
+    await n.join(uid, name, onStatus); start(n, uid);
+  };
+  busy($('#join'), () => enter(code));
+  busy($('#go'), () => enter(cleanCode($('#code').value)));
+  $('#away')?.addEventListener('click', () => { history.replaceState(null, '', location.pathname); home(); });
+}
+
+function onStatus(ok) { const el = $('.offline'); if (el) el.hidden = ok; }
+function start(n, id) {
+  net = n; me = id; game = null; view = null; watching = true;
+  n.watch(async (st) => {
+    if (net !== n) return;
+    if (!st.game) { leave('방이 사라졌습니다.'); return; }
+    // 시나리오를 불러오는 사이 도착한 최신 상태를 덮어쓰지 않도록 먼저 저장한다
+    game = st.game; players = st.players;
+    try { scn = await load(game.scenarioId); } catch (e) { leave(e.message); return; }
+    if (net === n && watching) sync();
+  });
+}
+function leave(msg) { net?.close(); net = null; watching = false; view = null; audio.stopAmbience(); history.replaceState(null, '', location.pathname); home(msg); }
+
+function sync() {
+  if (game.status === 'lobby') return lobby();
+  if (!game.seats[me]) { view = null; audio.stopAmbience(); return takeover(); }
+  // 방을 넘겨받거나 나눠주면 화면을 새로 연다
+  if (!view || view.mine.join() !== game.seats[me].join()) openGame();
+  receive();
+}
+
+// ── 대기실 ────────────────────────────────
+async function lobby() {
+  const meta = list.find((s) => s.id === game.scenarioId);
+  const url = `${location.origin}${location.pathname}?r=${net.code}`;
+  if (!$('.lobby')) {
+    app.innerHTML = `<main class="menu lobby"><div><p class="muted">${esc(meta.title)}</p><h1>모두 모이는 중</h1></div><div class="code">${esc(net.code)}</div><div class="qr"></div>
+      <div class="row"><button class="btn alt" id="share">초대 링크 보내기</button></div><h2>참가자 <span id="cnt"></span></h2><ul class="people"></ul>
+      <p class="note">서로 목소리가 들리는 곳에 모여 주세요. 화면은 보여주지 말고 말로만 설명하는 것이 규칙입니다. 소리를 켜면 더 재미있습니다.</p>
+      <p class="err" role="alert"></p><button class="btn" id="begin">모두 모였으면 시작</button><button class="btn alt" id="quit">나가기</button></main>`;
+    $('#share').onclick = async () => {
+      if (navigator.share) { try { await navigator.share({ title: '프로젝트 셜록', url }); } catch { /* 공유 취소 */ } return; }
+      try { await navigator.clipboard.writeText(url); $('#share').textContent = '링크를 복사했습니다'; } catch { $('.err').textContent = url; }
+    };
+    $('#quit').onclick = () => leave();
+    $('#begin').onclick = async () => {
+      const uids = online().map(([u]) => u);
+      if (uids.length > MAX_PLAYERS) { $('.err').textContent = `최대 ${MAX_PLAYERS}명까지 할 수 있습니다.`; return; }
+      if (uids.length < 2) { $('.err').textContent = '두 명 이상 모여야 시작할 수 있습니다.'; return; }
+      const seed = newSeed();
+      try { await net.transact((cur) => (cur.status === 'lobby' ? newGame(scn, { scenarioId: cur.scenarioId, seed, uids, now: net.now() }) : null)); } catch (e) { $('.err').textContent = `시작하지 못했습니다. ${e.message}`; }
+    };
+    import('../vendor/qr.js').then(({ default: qr }) => { const q = qr(0, 'M'); q.addData(url); q.make(); const el = $('.qr'); if (el) el.innerHTML = q.createSvgTag({ scalable: true, margin: 0 }); });
+  }
+  const on = online();
+  $('#cnt').textContent = `${on.length}명`;
+  $('.people').innerHTML = on.map(([u, p]) => `<li>${esc(p.name)}${u === me ? ' <span class="muted">나</span>' : ''}</li>`).join('');
+}
+function takeover() {
+  const rooms = (ids) => ids.map((id) => scn.stations.find((x) => x.id === id).name).join(', ');
+  const seats = Object.entries(game.seats).map(([u, ids]) => ({ u, ids, whole: !players[u]?.online }));
+  app.innerHTML = `<main class="menu"><h1>이미 시작한 방입니다</h1><p>접속이 끊긴 자리를 이어받거나, 방을 여러 개 맡은 사람에게서 하나를 나눠 받을 수 있습니다.</p><p class="err" role="alert"></p>${seats.map((x, i) => `<button class="card" data-i="${i}" ${x.whole || x.ids.length > 1 ? '' : 'disabled'}><b>${esc(players[x.u]?.name || '빈자리')}</b><small>${esc(rooms(x.ids))} · ${x.whole ? '눌러서 이어받기' : x.ids.length > 1 ? '눌러서 방 하나 나눠 받기' : '플레이 중'}</small></button>`).join('')}<button class="btn alt" id="quit">나가기</button></main>`;
+  $('#quit').onclick = () => leave();
+  app.querySelectorAll('[data-i]').forEach((b) => { const x = seats[b.dataset.i]; b.onclick = () => move(x.u, x.whole).catch((e) => { $('.err').textContent = e.message; }); });
+}
+const move = (from, whole) => net.transact((g) => claim(g, me, from, whole));
+
+// ── 게임 ─────────────────────────────────
+function openGame() {
+  const mine = game.seats[me];
+  view = { mine, st: mine[0], focus: null, uis: Object.fromEntries(mine.map((s) => [s, {}])), seen: game.seq, queue: [], showing: false, fresh: new Set(), idle: Date.now(), animUntil: 0, dead: false, ended: false };
+  const v = view;
+  const name = (id) => scn.stations.find((s) => s.id === id).name;
+  v.name = name;
+  app.innerHTML = `<div class="game"><div class="bar"><span class="where"></span><span class="time"></span><button id="hint">힌트</button><button id="mute"></button><button id="menu">메뉴</button></div>
+    ${mine.length > 1 ? `<div class="tabs">${mine.map((s) => `<button data-st="${s}">${esc(name(s))}</button>`).join('')}</div>` : ''}
+    <div class="stage"><svg class="scene" viewBox="0 0 390 560" preserveAspectRatio="xMidYMid meet"></svg><div class="grain"></div><div class="redtint"></div><div class="lantern"></div><div class="flash"></div><div class="drops"></div>
+    <button class="backbtn" hidden>← 돌아가기</button><div class="bag"></div><div class="offline" hidden>연결이 끊겼습니다. 다시 연결하는 중…</div><div class="event" role="status"></div><div class="caption" role="status"></div></div></div>`;
+  $('.offline').hidden = net.online;
+  $('#mute').textContent = audio.isMuted() ? '소리 끔' : '소리 켬';
+  $('#mute').onclick = () => { $('#mute').textContent = audio.toggleMute() ? '소리 끔' : '소리 켬'; };
+  $('#hint').onclick = hintSheet;
+  $('#menu').onclick = menuSheet;
+  $('.backbtn').onclick = () => { audio.play('tap'); focus(null); };
+  $('.event').onclick = () => { clearTimeout(v.evT); nextEvent(); };
+  app.querySelectorAll('[data-st]').forEach((b) => { b.onclick = () => { v.st = b.dataset.st; v.focus = null; v.fresh.delete(v.st); paint('back'); }; });
+  bindScene($('.scene'));
+  navigator.wakeLock?.request('screen').catch(() => {});
+  paint();
+  if (game.done) finish();
+  else if (net.now() - game.t0 < 20000 && told !== game.t0) { told = game.t0; story(scn.intro, () => audio.ambience(scn.mood)); } else audio.ambience(scn.mood);
+  const loop = setInterval(() => {
+    if (view !== v) { clearInterval(loop); return; }
+    const t = Math.max(0, Math.floor(((game.done || net.now()) - game.t0) / 1000));
+    $('.time').textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+    if (!v.ended && (scn.live(cur()) || v.animUntil > Date.now())) paint();
+    if (!v.showing && !$('.sheet') && Date.now() - v.idle > 70000) { v.idle = Date.now(); const xs = scn.ambient(cur()); if (xs?.length && !game.done) say(xs[Math.floor(Math.random() * xs.length)]); }
+  }, 250);
+}
+const cur = () => ({ s: game.s, st: view.st, focus: view.focus, ui: view.uis[view.st], now: net.now(), mine: view.mine, load: game.load });
+const sameTag = (a, b) => a.nodeType === b.nodeType && a.nodeName === b.nodeName;
+function morph(a, b) {
+  if (a.nodeType === 3) { if (a.data !== b.data) a.data = b.data; return; }
+  for (const { name, value } of [...b.attributes]) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
+  for (const { name } of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
+  morphKids(a, b);
+}
+function morphKids(a, b) {
+  const xs = [...a.childNodes], ys = [...b.childNodes];
+  ys.forEach((y, i) => { const x = xs[i]; if (!x) a.append(y); else if (sameTag(x, y)) morph(x, y); else x.replaceWith(y); });
+  xs.slice(ys.length).forEach((x) => x.remove());
+}
+const tmp = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+function paint(anim) {
+  const v = view, c = cur(), svg = $('.scene'), html = scn.render(c);
+  const key = `${v.st}/${v.focus}`;
+  if (v.key !== key) {
+    svg.innerHTML = html; v.html = html; v.key = key;
+    if (anim) { svg.classList.remove('zoom', 'back'); void svg.getBoundingClientRect(); svg.classList.add(anim); }
+  } else if (v.html !== html) { tmp.innerHTML = html; morphKids(svg, tmp); tmp.innerHTML = ''; v.html = html; }
+  $('.where').textContent = v.name(v.st);
+  $('.backbtn').hidden = !v.focus;
+  // 정전 알림이 나올 때까지는 불을 켜 둔다
+  const waiting = v.queue.some((e) => e.fx === 'black');
+  const cl = $('.game').classList;
+  cl.toggle('dark', !!scn.dark?.(game.s) && !v.focus && !waiting);
+  cl.toggle('red', scn.tint?.(game.s) === 'red');
+  const bag = (scn.items?.(c) || []).map((x) => `<span>${esc(x)}</span>`).join('');
+  if (v.bag !== bag) { v.bag = bag; $('.bag').innerHTML = bag; }
+  app.querySelectorAll('[data-st]').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.st === v.st); b.classList.toggle('new', v.fresh.has(b.dataset.st)); });
+}
+function focus(name) { view.focus = name; paint(name ? 'zoom' : 'back'); }
+function say(text) {
+  const el = $('.caption'); if (!el) return;
+  el.textContent = text; el.classList.add('on');
+  clearTimeout(view.capT); view.capT = setTimeout(() => el.classList.remove('on'), 2200 + text.length * 75);
+}
+function act(st, type, data) {
+  const s = scn;
+  net.transact((g) => apply(g, s, { type, st, data }, net.now())).catch((e) => { console.error(e); if (view) say('전달되지 않았습니다. 다시 시도해 주세요.'); });
+}
+function api() {
+  const v = view, st = v.st;
+  const alive = () => view === v;
+  return {
+    say, focus: (n) => { if (alive() && v.st === st) { if (n) $('.caption').classList.remove('on'); focus(n); } }, act: (t, d) => alive() && act(st, t, d),
+    sfx: audio.play, note: audio.note,
+    later: (ms, fn) => { v.animUntil = Math.max(v.animUntil, Date.now() + ms + 1500); setTimeout(() => { if (alive()) { fn(); paint(); } }, ms); },
+  };
+}
+function bindScene(svg) {
+  let drag = null, pid = null;
+  const stage = $('.stage');
+  const pt = (e) => { const m = svg.getScreenCTM().inverse(); return new DOMPoint(e.clientX, e.clientY).matrixTransform(m); };
+  const light = (e) => { const r = stage.getBoundingClientRect(); stage.style.setProperty('--x', `${e.clientX - r.left}px`); stage.style.setProperty('--y', `${e.clientY - r.top}px`); };
+  svg.addEventListener('pointerdown', (e) => {
+    light(e); view.idle = Date.now();
+    const d = e.target.closest('[data-d]');
+    if (d && scn.drag) { drag = d.dataset.d; pid = e.pointerId; svg.setPointerCapture(pid); }
+  });
+  svg.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'mouse') light(e); if (drag && e.pointerId === pid) { scn.drag(drag, pt(e), cur(), api(), false); paint(); } });
+  const end = (e) => { if (drag && e.pointerId === pid) { scn.drag(drag, pt(e), cur(), api(), e.type === 'pointerup'); drag = null; paint(); } };
+  svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', () => { drag = null; });
+  svg.addEventListener('click', (e) => {
+    if (game.done) return;
+    const t = e.target.closest('[data-t]');
+    if (!t) return;
+    scn.tap(t.dataset.t, cur(), api());
+    if (view) paint();
+  });
+}
+
+// ── 상황 변화 알림 ─────────────────────────
+function receive() {
+  const v = view;
+  for (const e of game.ev) if (e.n > v.seen) { v.seen = e.n; if (e.to === 'all' || v.mine.includes(e.to)) v.queue.push(e); }
+  paint();
+  if (!v.showing) nextEvent();
+}
+function nextEvent() {
+  const v = view; if (!v) return;
+  const e = v.queue.shift(), el = $('.event');
+  if (!e) { v.showing = false; el.classList.remove('on'); paint(); if (game.done && !v.ended) finish(); return; }
+  v.showing = true; v.idle = Date.now();
+  if (e.to !== 'all' && e.to !== v.st) v.fresh.add(e.to);
+  el.innerHTML = `${e.to !== 'all' && v.mine.length > 1 ? `<b>${esc(v.name(e.to))}</b>` : ''}${esc(e.text)}`;
+  el.classList.add('on');
+  $('.caption').classList.remove('on');
+  if (e.sfx) audio.play(e.sfx);
+  effect(e.fx); paint();
+  v.evT = setTimeout(nextEvent, 1900 + e.text.length * 75);
+}
+function effect(fx) {
+  if (!fx) return;
+  const el = $('.stage');
+  if (fx === 'drip') { const d = $('.drops'); d.innerHTML = [...Array(9)].map((_, i) => `<i style="left:${4 + Math.random() * 90}%;animation-delay:${i * 0.22}s;scale:${0.7 + Math.random()}"></i>`).join(''); setTimeout(() => { d.innerHTML = ''; }, 5200); navigator.vibrate?.(60); return; }
+  navigator.vibrate?.(fx === 'quake' ? [200, 70, 200, 70, 400] : fx === 'black' ? 500 : 90);
+  if (fx === 'black') return;
+  el.classList.remove(`fx-${fx}`); void el.offsetWidth; el.classList.add(`fx-${fx}`);
+  setTimeout(() => el.classList.remove(`fx-${fx}`), 2100);
+}
+
+// ── 겹쳐 뜨는 화면 ─────────────────────────
+function sheet(html, cls = '') { $('.sheet')?.remove(); const d = document.createElement('div'); d.className = `sheet ${cls}`; d.innerHTML = html; $('.game').append(d); return d; }
+function story(pages, done, cls = '') {
+  let i = 0;
+  const step = () => {
+    if (i >= pages.length) { $('.sheet')?.remove(); done(); return; }
+    const d = sheet(`<p>${esc(pages[i++])}</p><button class="btn alt">${i < pages.length ? '계속' : '시작한다'}</button>`, `story ${cls}`);
+    $('button', d).onclick = () => { audio.play('page'); step(); };
+  };
+  step();
+}
+function hintSheet() {
+  const draw = () => {
+    const st = scn.stage(game.s), have = game.hint[st] || 0, all = scn.hints(game.s);
+    const d = sheet(`<h2>힌트 <span class="muted">${st} / ${scn.stages}단계</span></h2>${have ? `<ol>${all.slice(0, have).map((h) => `<li>${esc(h)}</li>`).join('')}</ol>` : '<p class="muted">아직 연 힌트가 없습니다. 뒤로 갈수록 답에 가까워집니다.</p>'}${have < all.length ? `<button class="btn" id="more">다음 힌트 열기 (${have + 1}/${all.length}, 모두에게 공개)</button>` : ''}<button class="btn alt" id="close">닫기</button>`);
+    $('#close', d).onclick = () => d.remove();
+    const m = $('#more', d); if (m) m.onclick = async () => { m.disabled = true; try { await net.transact((g) => apply(g, scn, { type: '@hint', data: { stage: st, have } }, net.now())); } catch (e) { console.error(e); } if (d.isConnected) draw(); };
+  };
+  draw();
+}
+function menuSheet() {
+  const gone = net.code ? Object.keys(game.seats).filter((u) => u !== me && !players[u]?.online) : [];
+  const d = sheet(`<h2>메뉴</h2>${net.code ? `<p>방 코드 <b>${esc(net.code)}</b></p><p class="muted">화면이 꺼지거나 창을 닫아도 같은 링크로 돌아오면 이어집니다.</p>` : '<p class="muted">진행 상황은 이 기기에 저장됩니다.</p>'}<p>물건을 눌러 살펴보고, 상단에 방 이름이 여러 개면 눌러서 이동합니다. 어두울 때는 손가락을 끌어 비춥니다.</p>${gone.map((u, i) => `<button class="btn alt" data-g="${i}">접속이 끊긴 ${esc(players[u]?.name || '참가자')} 님의 방 넘겨받기</button>`).join('')}<button class="btn" id="close">게임으로 돌아가기</button><button class="btn alt" id="quit">첫 화면으로 나가기</button>`);
+  $('#close', d).onclick = () => d.remove();
+  d.querySelectorAll('[data-g]').forEach((b) => { b.onclick = () => { b.disabled = true; move(gone[b.dataset.g], true).catch(() => { b.disabled = false; }); }; });
+  $('#quit', d).onclick = () => leave();
+}
+function finish() {
+  view.ended = true;
+  audio.stopAmbience(); audio.play('success');
+  const t = Math.floor((game.done - game.t0) / 1000), h = Object.values(game.hint).reduce((a, b) => a + b, 0);
+  const d = sheet(`${scn.ending.map((p) => `<p>${esc(p)}</p>`).join('')}<h1>탈출 성공</h1><p>${Math.floor(t / 60)}분 ${t % 60}초 · 힌트 ${h}개</p><button class="btn">첫 화면으로</button>`, 'story dawn');
+  $('button', d).onclick = () => leave();
+}
+
+addEventListener('visibilitychange', () => { if (!document.hidden && view) navigator.wakeLock?.request('screen').catch(() => {}); });
+home();
