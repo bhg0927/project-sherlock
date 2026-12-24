@@ -1,6 +1,6 @@
 import { newGame, apply, claim, MAX_PLAYERS } from './engine.js';
 import { newSeed } from './rng.js';
-import { LocalNet, FirebaseNet, canMultiplay, cleanCode } from './net.js';
+import { LocalNet, FirebaseNet, canMultiplay, cleanCode, saveRecord, readRecords } from './net.js';
 import { load, list, kit } from './loader.js';
 import * as audio from './audio.js';
 
@@ -36,6 +36,7 @@ const room = () => cleanCode(new URLSearchParams(location.search).get('r'));
 async function home(msg = '') {
   const code = room();
   view = null;
+  flushRecords();
   let pick = shown[0].id;
   const solo = new LocalNet().read();
   app.innerHTML = `<main class="menu"><div class="hero">${hero()}</div><div><h1>프로젝트 셜록</h1><p class="muted">각자의 폰, 각자의 방. 말로만 단서를 나누는 방탈출.</p></div>
@@ -43,7 +44,7 @@ async function home(msg = '') {
     ${code && canMultiplay() ? `<label>닉네임<input id="name" maxlength="12" autocomplete="nickname" value="${esc(store.get('name') || '')}"></label><button class="btn" id="join">${esc(code)} 방에 들어가기</button><button class="btn alt" id="away">다른 게임 하기</button>` : `
     <h2>시나리오</h2>${shown.map((s) => `<button class="card" data-s="${s.id}" aria-pressed="${s.id === pick}"><b>${esc(s.title)}</b> <span class="muted">${esc(s.tag || '')}</span><small>${esc(s.blurb)}</small>${s.level ? `<small class="level" role="img" aria-label="난이도 5점 중 ${s.level}점">난이도 <i>${'★'.repeat(s.level)}</i>${'☆'.repeat(5 - s.level)}</small>` : ''}<small>${headcount(s.players)} · ${esc(s.minutes)} · ${s.mood === 'bright' ? '밝은 분위기' : '음산한 분위기'}</small></button>`).join('')}
     ${canMultiplay() ? `<label>닉네임<input id="name" maxlength="12" autocomplete="nickname" value="${esc(store.get('name') || '')}"></label><button class="btn" id="make">함께 할 방 만들기</button>
-    <div class="row"><input id="code" maxlength="5" placeholder="방 코드" aria-label="방 코드" autocapitalize="characters" autocomplete="off"><button class="btn alt" id="go">코드로 입장</button></div>` : '<p class="note">함께 하기는 Firebase 연결 후 열립니다. 지금은 혼자 체험만 할 수 있습니다.</p>'}
+    <div class="row"><input id="code" maxlength="5" placeholder="방 코드" aria-label="방 코드" autocapitalize="characters" autocomplete="off"><button class="btn alt" id="go">코드로 입장</button></div><button class="btn alt" id="records">클리어 기록 보기</button>` : '<p class="note">함께 하기는 Firebase 연결 후 열립니다. 지금은 혼자 체험만 할 수 있습니다.</p>'}
     <button class="btn ${canMultiplay() ? 'alt' : ''}" id="solo">혼자 체험하기</button>
     ${solo && !solo.done && list.some((s) => s.id === solo.scenarioId) ? '<button class="btn alt" id="resume">혼자 하던 게임 이어하기</button>' : ''}`}</main>`;
   const err = (e) => { const el = $('.err'); if (el) el.textContent = e.message || e; };
@@ -57,6 +58,7 @@ async function home(msg = '') {
     await n.create(newGame(s, { scenarioId: pick, seed: newSeed(), uids: ['me'], now: Date.now() }));
     start(n, 'me');
   });
+  $('#records')?.addEventListener('click', recordsPage);
   busy($('#resume'), async () => start(new LocalNet(), 'me'));
   busy($('#make'), async () => {
     const name = nick();
@@ -73,6 +75,33 @@ async function home(msg = '') {
   busy($('#join'), () => enter(code));
   busy($('#go'), () => enter(cleanCode($('#code').value)));
   $('#away')?.addEventListener('click', () => { history.replaceState(null, '', location.pathname); home(); });
+}
+
+// ── 클리어 기록 ────────────────────────────
+// 저장하지 못한 기록은 이 폰에 두었다가 다음에 다시 보낸다
+const pending = () => { try { return JSON.parse(store.get('pending')) || []; } catch { return []; } };
+const keep = (xs) => store.set('pending', JSON.stringify(xs.slice(-20)));
+const same = (a, b) => a.scn === b.scn && a.code === b.code;
+async function sendRecord(r) {
+  await saveRecord(r);
+  keep(pending().filter((x) => !same(x, r)));
+}
+async function flushRecords() { if (canMultiplay()) for (const r of pending()) await sendRecord(r).catch(() => {}); }
+const clock = (t) => `${t >= 3600 ? `${Math.floor(t / 3600)}시간 ` : ''}${Math.floor((t % 3600) / 60)}분 ${t % 60}초`;
+async function recordsPage() {
+  app.innerHTML = '<main class="menu records"><h1>클리어 기록</h1><div class="list"><p class="muted">불러오는 중…</p></div><button class="btn" id="back">첫 화면으로</button></main>';
+  $('#back').onclick = () => home();
+  scrollTo(0, 0);
+  const box = $('.records .list');
+  let all;
+  try {
+    await flushRecords();
+    all = await Promise.race([readRecords(), new Promise((_, no) => { setTimeout(() => no(new Error('시간 초과')), 10000); })]);
+  } catch (e) { console.error(e); box.innerHTML = '<p class="err" role="alert">기록을 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.</p>'; return; }
+  box.innerHTML = shown.map((s) => {
+    const xs = Object.values(all[s.id] || {}).sort((a, b) => a.sec - b.sec);
+    return `<section><h2>${esc(s.title)}</h2>${xs.length ? `<ul class="people">${xs.map((r) => `<li><b>${esc(r.names)}</b><small>${new Date(r.at).toLocaleDateString('ko-KR')} · ${clock(r.sec)}</small></li>`).join('')}</ul>` : '<p class="muted">아직 탈출한 사람이 없습니다.</p>'}</section>`;
+  }).join('');
 }
 
 function onStatus(ok) { const el = $('.offline'); if (el) el.hidden = ok; }
@@ -328,8 +357,13 @@ function finish() {
   view.ended = true;
   audio.stopAmbience(); audio.play('success');
   const t = Math.floor((game.done - game.t0) / 1000), h = Object.values(game.hint).reduce((a, b) => a + b, 0);
-  const d = sheet(`${pagesOf(scn.ending).map((p) => `<p>${esc(p)}</p>`).join('')}<h1>탈출 성공</h1><p>${Math.floor(t / 60)}분 ${t % 60}초 · 힌트 ${h}개</p><button class="btn">첫 화면으로</button>`, 'story dawn');
+  const d = sheet(`${pagesOf(scn.ending).map((p) => `<p>${esc(p)}</p>`).join('')}<h1>탈출 성공</h1><p>${clock(t)} · 힌트 ${h}개</p>${net.code ? '<p class="saved" role="status"></p>' : ''}<button class="btn">첫 화면으로</button>`, 'story dawn');
   $('button', d).onclick = () => leave();
+  if (!net.code) return;
+  const names = [...new Set(Object.keys(game.seats).map((u) => players[u]?.name).filter(Boolean))].join(', ');
+  const r = { scn: game.scenarioId, code: net.code, rec: { names: names || '이름 없음', at: game.done, sec: t } };
+  keep([...pending().filter((x) => !same(x, r)), r]);
+  sendRecord(r).then(() => { $('.saved', d).textContent = '클리어 기록에 저장했습니다.'; }, (e) => { console.error(e); $('.saved', d).textContent = '기록을 저장하지 못했습니다. 이 폰에 보관했다가 다음에 다시 저장합니다.'; });
 }
 
 addEventListener('visibilitychange', () => { if (!document.hidden && view) navigator.wakeLock?.request('screen').catch(() => {}); });

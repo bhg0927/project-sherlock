@@ -54,12 +54,22 @@ const assert = require('node:assert/strict');
   await Promise.all([A, B, C2, D].map((p) => p.locator('.scene [data-t="lever"]').click()));
   g = await until((x) => x.done);
   await Promise.all([A, B, C2, D].map((p) => p.waitForSelector('.dawn', { timeout: 20000 })));
+  // 클리어 기록: 네 폰이 동시에 보내도 하나만 남고, 화면에 나온다
+  await Promise.all([A, B, C2, D].map((p) => p.waitForFunction(() => document.querySelector('.saved')?.textContent.includes('저장했습니다'))));
+  const recs = await (await fetch('http://127.0.0.1:9000/records/test-mansion.json?ns=demo-sherlock-default-rtdb')).json(), rec = recs[code];
+  assert.equal(rec.names.split(', ').length, 4); assert.ok(rec.names.includes('대타') && rec.names.includes('하나')); assert.equal(rec.at, g.done); assert.equal(rec.sec, Math.floor((g.done - g.t0) / 1000));
+  await A.locator('.dawn button').click(); await A.goto(`${base}?dev=1`); await A.click('#records'); await A.waitForSelector(`.records li:has-text("${rec.names}")`);
+  if (out) await A.screenshot({ path: `${out}/records.png` });
   // 보안 규칙
   const st = async (path, o) => (await fetch(`http://127.0.0.1:9000/${path}.json?ns=demo-sherlock-default-rtdb`, o)).status;
   assert.equal(await st('rooms'), 401); assert.equal(await st('other'), 401);
   assert.equal(await st('rooms/bad/state', { method: 'PUT', body: '"x"' }), 401);
   assert.equal(await st(`rooms/${code}/state`, { method: 'DELETE' }), 401);
   assert.equal(await st(`rooms/${code}/state`, { method: 'PUT', body: JSON.stringify('x'.repeat(70000)) }), 401);
-  console.log('통과: 4명 진행, 이탈, 재접속, 이어받기, 보안 규칙');
+  const put = (path, v) => st(path, { method: 'PUT', body: JSON.stringify(v) });
+  assert.equal(await put(`records/test-mansion/${code}`, { ...rec, sec: 1 }), 401); // 고칠 수 없다
+  assert.equal(await st(`records/test-mansion/${code}`, { method: 'DELETE' }), 401); assert.equal(await st('records', { method: 'DELETE' }), 401);
+  assert.equal(await put('records/test-mansion/ZZZZZ', rec), 401); assert.equal(await put(`records/cage/${code}`, rec), 401); // 없는 방, 다른 시나리오
+  console.log('통과: 4명 진행, 이탈, 재접속, 이어받기, 기록, 보안 규칙');
   await b.close();
 })().catch((e) => { console.log('실패', e.stack); process.exit(1); });

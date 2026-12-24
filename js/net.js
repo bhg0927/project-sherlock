@@ -85,3 +85,14 @@ export class FirebaseNet {
     if (this.uid) fb.set(this.at(`players/${this.uid}/online`), false).catch(() => {});
   }
 }
+
+// ── 클리어 기록 ─────────────────────────────
+// records/{시나리오}/{방 코드} 에 한 번만 저장된다. 여러 폰이 동시에 보내도 처음 것만 남는다.
+export async function saveRecord({ scn, code, rec }) {
+  await connect();
+  await fb.runTransaction(fb.ref(db, `records/${scn}/${code}`), (cur) => (cur === null ? rec : undefined), { applyLocally: false });
+}
+export async function readRecords() {
+  await connect();
+  return (await fb.get(fb.ref(db, 'records'))).val() || {};
+}

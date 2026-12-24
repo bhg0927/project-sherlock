@@ -2,6 +2,19 @@
   "rules": {
     ".read": false,
     ".write": false,
+    "records": {
+      ".read": true,
+      "$scn": {
+        "$code": {
+          ".write": "$scn.matches(/^[a-z0-9-]{1,30}$/) && $code.matches(/^[A-HJKMNP-Z2-9]{5}$/) && !data.exists() && newData.exists() && root.child('rooms').child($code).child('state').exists() && root.child('rooms').child($code).child('state').val().contains('\"scenarioId\":\"' + $scn + '\"')",
+          ".validate": "newData.hasChildren(['names', 'at', 'sec'])",
+          "names": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 100" },
+          "at": { ".validate": "newData.isNumber() && newData.val() <= now + 60000" },
+          "sec": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
     "rooms": {
       "$code": {
         ".read": "$code.matches(/^[A-HJKMNP-Z2-9]{5}$/)",

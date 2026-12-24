@@ -30,6 +30,7 @@ button.card[aria-pressed=true]{border-color:var(--gold);background:#2a211a}
 .code{font-size:44px;letter-spacing:.18em;text-align:center;font-weight:700;padding-left:.18em}
 .qr{background:#efe5cd;padding:10px;width:190px;margin:auto;border-radius:3px}.qr svg{display:block;width:100%;height:auto}
 .people{list-style:none;padding:0;margin:0;display:grid;gap:8px}.people li{padding:11px 14px;background:#1c1716;border:1px solid #4d4030;border-radius:3px}
+.records .list{display:grid;gap:26px}.records section{display:grid;gap:10px}.records li small{display:block;margin-top:2px;color:var(--muted);font-size:15px}.saved{font-size:15px}
 /* 게임 화면 */
 .game{position:fixed;inset:0;max-width:560px;margin:auto;display:flex;flex-direction:column;overflow:hidden;background:#0a0809;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .bar{display:flex;align-items:center;gap:4px;padding:calc(4px + env(safe-area-inset-top)) 8px 4px 14px;min-height:48px;z-index:6;background:#0d0b0c;border-bottom:2px solid #2c2320}
