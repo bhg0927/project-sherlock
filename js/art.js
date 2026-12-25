@@ -118,13 +118,13 @@ export const lines = (x, y, arr, o = {}) => arr.map((s, i) => text(x, y + i * (o
 
 /** 숫자판. 누르면 k:숫자 / k:del / k:ok 가 전달된다 */
 export function keypad(entry, len, { x = 95, y = 120, on = true } = {}) {
-  let o = rect(x - 18, y - 74, 236, 400, { fill: '#3a3330', w: 3 }) + hatch(x - 14, y + 270, 228, 52, { op: 0.4 });
+  let o = rect(x - 18, y - 74, 236, 400, { fill: '#3a3330', w: 3 }) + hatch(x - 14, y + 270, 228, 52, { op: 0.4 }) + rim(x - 14, y - 70, 228, 392, '#fff', 0.22) + studs([[x - 9, y - 65], [x + 209, y - 65], [x - 9, y + 317], [x + 209, y + 317]], 3, '#8d867e') + fine(`M${x - 11} ${y - 65}h4M${x + 207} ${y - 65}h4M${x - 11} ${y + 317}h4M${x + 207} ${y + 317}h4M${x + 20} ${y + 318}h40M${x + 80} ${y + 318}h40M${x + 140} ${y + 318}h40`, 0.8, 1.3);
   o += rect(x, y - 54, 200, 52, { fill: on ? '#16241d' : '#0c0d0c' });
   for (let i = 0; i < len; i++) o += text(x + 100 + (i - (len - 1) / 2) * 40, y - 17, on ? entry[i] ?? '_' : '·', { 'font-size': 32, fill: on ? '#a5e0ac' : '#333', 'font-weight': 700 });
   ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'ok'].forEach((k, i) => {
     const bx = x + (i % 3) * 69, by = y + 16 + Math.floor(i / 3) * 75;
     const c = k === 'ok' ? '#5d7550' : k === 'del' ? '#7a4438' : '#b9a988';
-    o += hot(`k:${k}`, rect(bx + 2, by + 4, 62, 64, { fill: '#0008', stroke: 'none' }) + rect(bx, by, 62, 64, { fill: c }) + text(bx + 31, by + 42, { ok: '확인', del: '지움' }[k] || k, { 'font-size': k.length > 1 ? 18 : 28, 'font-weight': 700 }), null, { cls: 'press' });
+    o += hot(`k:${k}`, rect(bx + 2, by + 4, 62, 64, { fill: '#0008', stroke: 'none' }) + rect(bx, by, 62, 64, { fill: c }) + rim(bx + 3, by + 3, 56, 58, '#fff', 0.35) + fine(`M${bx + 6} ${by + 59}h50`, 0.35) + text(bx + 31, by + 42, { ok: '확인', del: '지움' }[k] || k, { 'font-size': k.length > 1 ? 18 : 28, 'font-weight': 700 }), null, { cls: 'press' });
   });
   return o;
 }

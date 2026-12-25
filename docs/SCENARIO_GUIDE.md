@@ -7,6 +7,7 @@
 - 원본은 스크래치 폴더나 `scenarios/private/`(커밋 제외)에서 작성하고 `node tools/pack.mjs pack <원본> <id>` 로 변환해 `scenarios/packed/<id>.txt` 만 커밋한다.
 - 나중에 고칠 때는 `node tools/pack.mjs unpack <id> <스크래치 경로>`.
 - 변환은 우연한 노출을 막는 용도이지 암호화가 아니다.
+- 첫 화면 표지는 `js/cover.js` 의 `COVER[id]`(200×200)에 그린다. 공개 소개글에 나온 것만 그린다.
 - `scenarios/index.js` 에 `packed: true` 와 스포일러 없는 한 줄 소개를 추가한다. 혼자 체험을 막으려면 `solo: false`.
 - 테스트 시나리오(`test-mansion`, `mansion`)의 퍼즐을 본편에 재사용하지 않는다. 주인이 이미 푼 것이다.
 - 보고는 "3단계까지 완료, 자동 점검 통과" 수준으로만 한다.

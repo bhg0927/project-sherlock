@@ -1,7 +1,8 @@
 import { newGame, apply, claim, MAX_PLAYERS } from './engine.js';
 import { newSeed } from './rng.js';
 import { LocalNet, FirebaseNet, canMultiplay, cleanCode, saveRecord, readRecords } from './net.js';
-import { load, list, kit } from './loader.js';
+import { load, list } from './loader.js';
+import { hero, cover } from './cover.js';
 import * as audio from './audio.js';
 
 const app = document.getElementById('app');
@@ -17,20 +18,10 @@ let net = null, scn = null, me = null, game = null, players = {}, view = null, w
 const online = () => Object.entries(players).filter(([, p]) => p.online && p.name).sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
 
 // ── 시작 화면 ─────────────────────────────
-const { art } = kit;
-const hero = () => {
-  const { rect, path, ell, glow, hatch, line } = art;
-  let o = `<rect width="390" height="260" fill="#232c33"/>${glow('moon', 290, 62, 120, '#d7d3ab', 0.5)}${ell(290, 62, 26, 26, { fill: '#d9d4b4', stroke: 'none' })}`;
-  o += path('M0 210Q60 150 120 186Q200 140 270 180Q330 150 390 190V260H0Z', { fill: '#161d20', stroke: 'none' });
-  o += rect(120, 92, 150, 130, { fill: '#2f2523', w: 3 }) + path('M106 96L150 44H240L284 96Z', { fill: '#191416', w: 3 }) + rect(178, 22, 34, 50, { fill: '#2f2523', w: 3 }) + path('M172 24L195-4L218 24Z', { fill: '#191416', w: 3 }) + ell(195, 46, 11, 11, { fill: '#d9c9a3' }) + line([[195, 46], [195, 39]], { w: 2 }) + line([[195, 46], [200, 49]], { w: 2 }) + hatch(122, 96, 146, 122, { op: 0.4 });
-  for (const [x, y, on] of [[134, 112, 1], [226, 112, 0], [134, 166, 0], [226, 166, 1]]) o += rect(x, y, 28, 36, { fill: on ? '#e0a84f' : '#12100f' }) + line([[x + 14, y], [x + 14, y + 36]], { w: 2 }) + line([[x, y + 18], [x + 28, y + 18]], { w: 2 });
-  o += rect(180, 172, 30, 50, { fill: '#110d0c' }) + path('M0 222H390V262H0Z', { fill: '#0f1213', stroke: 'none' });
-  for (const [x, k] of [[46, 1], [340, -1]]) o += path(`M${x} 236Q${x + 6 * k} 170 ${x - 4 * k} 116M${x + 2} 176Q${x + 26 * k} 156 ${x + 34 * k} 122M${x} 156Q${x - 22 * k} 140 ${x - 26 * k} 112`, { w: 6, stroke: '#0d0f10' });
-  return `<svg viewBox="0 0 390 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${o}</svg>`;
-};
 const dev = new URLSearchParams(location.search).has('dev'); // 점검용: 숨긴 시나리오도 보인다
 const shown = list.filter((s) => dev || !s.hidden);
 const headcount = ([a, b]) => (a === b ? `<b class="only">${a}인용</b>` : `${a}~${b}명`);
+const MOOD = { bright: '밝은 분위기', mystic: '신비로운 분위기', train: '쓸쓸한 분위기' };
 const room = () => cleanCode(new URLSearchParams(location.search).get('r'));
 
 async function home(msg = '') {
@@ -39,20 +30,29 @@ async function home(msg = '') {
   flushRecords();
   let pick = shown[0].id;
   const solo = new LocalNet().read();
-  app.innerHTML = `<main class="menu"><div class="hero">${hero()}</div><div><h1>프로젝트 셜록</h1><p class="muted">각자의 폰, 각자의 방. 말로만 단서를 나누는 방탈출.</p></div>
+  const name = `<label>닉네임<input id="name" maxlength="12" autocomplete="nickname" value="${esc(store.get('name') || '')}"></label>`;
+  const invited = code && canMultiplay();
+  app.innerHTML = `<main class="menu home"><div class="hero">${hero()}<div class="title"><h1>프로젝트 셜록</h1><p>각자의 폰, 각자의 방.<br>말로만 단서를 나누는 방탈출</p></div></div>
     <p class="err" role="alert">${esc(msg)}</p>
-    ${code && canMultiplay() ? `<label>닉네임<input id="name" maxlength="12" autocomplete="nickname" value="${esc(store.get('name') || '')}"></label><button class="btn" id="join">${esc(code)} 방에 들어가기</button><button class="btn alt" id="away">다른 게임 하기</button>` : `
-    <h2>시나리오</h2>${shown.map((s) => `<button class="card" data-s="${s.id}" aria-pressed="${s.id === pick}"><b>${esc(s.title)}</b> <span class="muted">${esc(s.tag || '')}</span><small>${esc(s.blurb)}</small>${s.level ? `<small class="level" role="img" aria-label="난이도 5점 중 ${s.level}점">난이도 <i>${'★'.repeat(s.level)}</i>${'☆'.repeat(5 - s.level)}</small>` : ''}<small>${headcount(s.players)} · ${esc(s.minutes)} · ${{ bright: '밝은 분위기', mystic: '신비로운 분위기', train: '쓸쓸한 분위기' }[s.mood] || '음산한 분위기'}</small></button>`).join('')}
-    ${canMultiplay() ? `<label>닉네임<input id="name" maxlength="12" autocomplete="nickname" value="${esc(store.get('name') || '')}"></label><button class="btn" id="make">함께 할 방 만들기</button>
-    <div class="row"><input id="code" maxlength="5" placeholder="방 코드" aria-label="방 코드" autocapitalize="characters" autocomplete="off"><button class="btn alt" id="go">코드로 입장</button></div><button class="btn alt" id="records">클리어 기록 보기</button>` : '<p class="note">함께 하기는 Firebase 연결 후 열립니다. 지금은 혼자 체험만 할 수 있습니다.</p>'}
-    <button class="btn ${canMultiplay() ? 'alt' : ''}" id="solo">혼자 체험하기</button>
-    ${solo && !solo.done && list.some((s) => s.id === solo.scenarioId) ? '<button class="btn alt" id="resume">혼자 하던 게임 이어하기</button>' : ''}`}</main>`;
+    ${invited ? `<section class="panel"><h2>방에 초대받았습니다</h2><div class="code">${esc(code)}</div>${name}<button class="btn" id="join">${esc(code)} 방에 들어가기</button></section><button class="btn alt" id="away">다른 게임 하기</button>` : `
+    <h2 class="deco">시나리오</h2><div class="posters">${shown.map((s) => `<button class="card poster" data-s="${s.id}" aria-pressed="${s.id === pick}">${cover(s.id)}<span class="cap"><b>${esc(s.title)}</b>${s.level ? `<small class="level" role="img" aria-label="난이도 5점 중 ${s.level}점"><i>${'★'.repeat(s.level)}</i>${'☆'.repeat(5 - s.level)}</small>` : ''}<small>${headcount(s.players)} · ${esc(s.minutes)}</small></span></button>`).join('')}</div>
+    <section class="panel"><div class="about" aria-live="polite"></div>
+    ${canMultiplay() ? `${name}<button class="btn" id="make">함께 할 방 만들기</button>` : '<p class="note">함께 하기는 Firebase 연결 후 열립니다. 지금은 혼자 체험만 할 수 있습니다.</p>'}
+    <button class="btn ${canMultiplay() ? 'alt' : ''}" id="solo">혼자 체험하기</button></section>
+    ${canMultiplay() ? `<section class="panel"><h2>받은 코드가 있다면</h2><div class="row"><input id="code" maxlength="5" placeholder="방 코드" aria-label="방 코드" autocapitalize="characters" autocomplete="off"><button class="btn alt" id="go">코드로 입장</button></div></section>` : ''}
+    ${solo && !solo.done && list.some((s) => s.id === solo.scenarioId) ? '<button class="btn alt" id="resume">혼자 하던 게임 이어하기</button>' : ''}
+    ${canMultiplay() ? '<button class="btn alt" id="records">클리어 기록 보기</button>' : ''}`}</main>`;
   const err = (e) => { const el = $('.err'); if (el) el.textContent = e.message || e; };
   const busy = (b, fn) => b?.addEventListener('click', async () => { b.disabled = true; try { await fn(); } catch (e) { console.error(e); err(e); } b.disabled = false; });
   const nick = () => { const n = $('#name').value.trim(); if (!n) throw new Error('닉네임을 입력해 주세요.'); store.set('name', n); return n; };
-  const soloBtn = () => { const b = $('#solo'); if (b) b.hidden = !list.find((s) => s.id === pick).solo; };
-  app.querySelectorAll('[data-s]').forEach((b) => b.addEventListener('click', () => { pick = b.dataset.s; app.querySelectorAll('[data-s]').forEach((x) => x.setAttribute('aria-pressed', x === b)); soloBtn(); }));
-  soloBtn();
+  const about = () => {
+    const el = $('.about'), s = list.find((x) => x.id === pick);
+    if (!el) return;
+    el.innerHTML = `<h2>${esc(s.title)}</h2><p>${esc(s.blurb)}</p><p class="muted">${MOOD[s.mood] || '음산한 분위기'}${s.solo ? ' · 혼자 체험 가능' : ''}</p>`;
+    $('#solo').hidden = !s.solo;
+  };
+  app.querySelectorAll('[data-s]').forEach((b) => b.addEventListener('click', () => { pick = b.dataset.s; app.querySelectorAll('[data-s]').forEach((x) => x.setAttribute('aria-pressed', x === b)); about(); }));
+  about();
   busy($('#solo'), async () => {
     const s = await load(pick), n = new LocalNet();
     await n.create(newGame(s, { scenarioId: pick, seed: newSeed(), uids: ['me'], now: Date.now() }));
@@ -100,7 +100,7 @@ async function recordsPage() {
   } catch (e) { console.error(e); box.innerHTML = '<p class="err" role="alert">기록을 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.</p>'; return; }
   box.innerHTML = shown.map((s) => {
     const xs = Object.values(all[s.id] || {}).sort((a, b) => a.sec - b.sec);
-    return `<section><h2>${esc(s.title)}</h2>${xs.length ? `<ul class="people">${xs.map((r) => `<li><b>${esc(r.names)}</b><small>${new Date(r.at).toLocaleDateString('ko-KR')} · ${clock(r.sec)}</small></li>`).join('')}</ul>` : '<p class="muted">아직 탈출한 사람이 없습니다.</p>'}</section>`;
+    return `<section><h2 class="with">${cover(s.id)}${esc(s.title)}</h2>${xs.length ? `<ul class="people">${xs.map((r) => `<li><b>${esc(r.names)}</b><small>${new Date(r.at).toLocaleDateString('ko-KR')} · ${clock(r.sec)}</small></li>`).join('')}</ul>` : '<p class="muted">아직 탈출한 사람이 없습니다.</p>'}</section>`;
   }).join('');
 }
 
@@ -131,7 +131,7 @@ async function lobby() {
   const meta = list.find((s) => s.id === game.scenarioId), [min, most] = meta.players, max = Math.min(MAX_PLAYERS, most);
   const url = `${location.origin}${location.pathname}?r=${net.code}`;
   if (!$('.lobby')) {
-    app.innerHTML = `<main class="menu lobby"><div><p class="muted">${esc(meta.title)}${min === most ? ` · ${most}인용` : ''}</p><h1>모두 모이는 중</h1></div><div class="code">${esc(net.code)}</div><div class="qr"></div>
+    app.innerHTML = `<main class="menu lobby"><div class="banner">${cover(meta.id)}</div><div><p class="muted">${esc(meta.title)}${min === most ? ` · ${most}인용` : ''}</p><h1>모두 모이는 중</h1></div><div class="code">${esc(net.code)}</div><div class="qr"></div>
       <div class="row"><button class="btn alt" id="share">초대 링크 보내기</button></div><h2>참가자 <span id="cnt"></span></h2><ul class="people"></ul>
       ${scn.wish ? `<h2>${esc(scn.wish.title)}</h2><div class="wishes">${scn.stations.map((x) => `<button class="btn alt" data-w="${x.id}">${esc(x.name)}</button>`).join('')}<button class="btn alt wide" data-w="">${esc(scn.wish.none)}</button></div><p class="muted">${esc(scn.wish.note)}</p>` : ''}
       <p class="note">서로 목소리가 들리는 곳에 모여 주세요. 화면은 보여주지 말고 말로만 설명하는 것이 규칙입니다. 소리를 켜면 더 재미있습니다.</p>
