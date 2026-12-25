@@ -115,12 +115,11 @@ const S = {
   hScratch: (t) => { for (const d of [0, 0.7, 1.15]) hiss(t + d, 0.32, 1700, 0.2, 'bandpass', 9, 0.05, 3300 - d * 600); },
   hSwish: (t) => { hiss(t, 1.3, 260, 0.4, 'bandpass', 1.6, 0.5, 900); },
   hLamp: (t) => { for (const d of [0, 0.5, 0.62, 1.5]) { hiss(t + d, 0.05, 3900, 0.18, 'highpass', 0.7); tone(t + d, 118, 0.22, 0.07, 'sawtooth'); } },
-  hSting: (t) => { for (const f of [233, 247, 392, 415, 698, 740, 1109]) tone(t, f, 1.1, 0.085, 'sawtooth', f * 1.09, 0.02); hiss(t, 0.7, 2600, 0.4, 'bandpass', 0.6, 0.02, 700); tone(t, 90, 0.9, 0.35, 'sine', 36); },
 };
 export const names = Object.keys(S);
 export function play(name) { if (ac && ac.state === 'running' && S[name]) S[name](T() + 0.01); }
 // 잡음으로 만든 작은 소리는 배경음에 묻히지 않게 키운다
-const BOOST = { hBreath: 2.2, hWhisper: 3, hScratch: 3, hWood: 2, hSwish: 1.8, hSting: 1.35 };
+const BOOST = { hBreath: 2.2, hWhisper: 3, hScratch: 3, hWood: 2, hSwish: 1.8 };
 /** 왼쪽(-1)이나 오른쪽(1)에서 들리는 소리 */
 export function playAt(name, pan = 0, vol = 1) {
   if (!ac || ac.state !== 'running' || !S[name]) return;

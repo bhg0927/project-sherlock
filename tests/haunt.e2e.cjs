@@ -8,10 +8,9 @@ const { chromium } = require('playwright'); const assert = require('node:assert/
     await p.evaluate(async (sid) => {
       const { haunt } = await import('/js/haunt.js'), { load } = await import('/js/loader.js'), scn = await load(sid);
       document.body.innerHTML = '<div class="game"><div class="stage" style="width:390px;height:700px"></div></div>';
-      const W = window.W = { stage: 1, room: 0, away: false, busy: false, plays: 0, bad: 0, scares: 0, odd: 0, lines: 0, cfg: scn.haunt }, el = document.querySelector('.stage'), kept = {};
-      const store = { get: (k) => kept[k], set: (k, v) => { kept[k] = v; } };
-      const note = (n) => { W.plays++; if (n === 'hSting') W.scares++; else if (W.busy) W.bad++; };
-      W.make = () => haunt(scn.haunt, el, { seed: 77, uids: ['a', 'b'], me: 'a', store, audio: { playAt: note, gloom() {}, hush() {} }, stage: () => W.stage, st: () => (scn.roam?.places || scn.stations)[W.room].id, names: () => ['지수'], busy: () => W.busy || W.away, away: () => W.away });
+      const W = window.W = { stage: 1, room: 0, away: false, busy: false, plays: 0, bad: 0, odd: 0, lines: 0, cfg: scn.haunt }, el = document.querySelector('.stage');
+      const note = (n) => { W.plays++; if (W.busy) W.bad++; };
+      W.make = () => haunt(scn.haunt, el, { audio: { playAt: note, gloom() {}, hush() {} }, stage: () => W.stage, st: () => (scn.roam?.places || scn.stations)[W.room].id, names: () => ['지수'], busy: () => W.busy || W.away, away: () => W.away });
       W.h = W.make(); W.stages = scn.stages;
       let was = ''; setInterval(() => { W.h.tick(); const o = el.querySelector('.odd').innerHTML; if (o && o !== was) W.odd++; was = o; const m = el.querySelector('.murmur').textContent; if (/\{|undefined/.test(m)) W.bad++; if (el.querySelector('.haunt.say')) W.lines++; }, 250);
     }, id);
@@ -23,14 +22,12 @@ const { chromium } = require('playwright'); const assert = require('node:assert/
         await run(20); if (j < 3) await p.evaluate(() => W.h.touch()); await run(20); await p.evaluate(() => { W.h.touch(); W.h.calm(); W.away = true; });
         await run(20); await p.evaluate(() => { W.away = false; W.room = W.room ? 0 : 1; });
       }
-      if (k === 4) await p.evaluate(() => { W.h.stop(); W.h = W.make(); }); // 새로고침해도 같은 장면이 되풀이되지 않는다
+      if (k === 4) await p.evaluate(() => { W.h.stop(); W.h = W.make(); });
     }
-    const r = await p.evaluate(() => ({ plays: W.plays, bad: W.bad, scares: W.scares, odd: W.odd, lines: W.lines, cfg: W.cfg }));
-    const mine = r.cfg.scare.length;
-    assert.equal(r.bad, 0, `${id}: 쉬어야 할 때 나온 연출`); assert.ok(r.scares <= Math.min(2, mine), `${id}: 놀라는 장면이 너무 많음`);
-    if (r.cfg.scare.some((x) => x[1] === 'all')) assert.ok(r.scares >= 1, `${id}: 놀라는 장면이 나오지 않음`);
+    const r = await p.evaluate(() => ({ plays: W.plays, bad: W.bad, odd: W.odd, lines: W.lines, cfg: W.cfg }));
+    assert.equal(r.bad, 0, `${id}: 쉬어야 할 때 나온 연출`);
     assert.ok(r.plays >= 5 && r.lines > 0, `${id}: 연출이 나오지 않음 (${r.plays}, ${r.lines})`); if (Object.keys(r.cfg.odd).length) assert.ok(r.odd >= 1, `${id}: 방이 달라지지 않음`);
-    console.log(id, `${n * 4}분: 연출 ${r.plays}, 달라진 방 ${r.odd}, 놀람 ${r.scares}`);
+    console.log(id, `${n * 4}분: 연출 ${r.plays}, 달라진 방 ${r.odd}`);
     await p.close();
   }));
   // 실제 화면: 어두운 시나리오에는 안내와 연출 층이 있고, 확대하면 사라진다

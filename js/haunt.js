@@ -1,6 +1,4 @@
 // 으스스한 연출. 각자의 폰에서만 일어나고 게임 상태는 건드리지 않는다. 시나리오에 haunt 설정이 없으면 아무 일도 하지 않는다.
-import { rng } from './rng.js';
-
 const INK = '#0b0809';
 const LEVEL = { 1: { gap: [100, 170], drone: 0.25, shade: 0.35, vol: 0.55 }, 2: { gap: [70, 125], drone: 0.6, shade: 0.55, vol: 0.8 }, 3: { gap: [45, 90], drone: 1, shade: 0.75, vol: 1 } };
 const KINDS = { near: 2, whisper: 3, hush: 1, flicker: 1, pass: 1, scratch: 1 };
@@ -20,23 +18,16 @@ export const oddKinds = Object.keys(ODD);
 /** 이름을 넣고 받침에 맞는 조사를 고른다 */
 export const called = (text, name) => text.replace(/\{name\}(이|은)?(?=(.?))/g, (_, j, after) => { const c = name.charCodeAt(name.length - 1) - 0xac00, has = c >= 0 && c < 11172 && c % 28 > 0; return name + (!j ? '' : has || after !== ' ' ? j : { 이: '가', 은: '는' }[j]); });
 
-/** 크게 놀라는 순간은 시작할 때 정해진다. 한 판에 두 번을 넘지 않는다 */
-export function planScares(cfg, seed, uids) {
-  const r = rng(seed ^ 0x3c6ef372), us = [...uids].sort();
-  return (cfg.scare || []).slice(0, 2).map(([stages, who], i) => ({ i, stage: r.pick(stages), to: who === 'one' ? r.pick(us) : 'all', wait: r.int(35, 110) }));
-}
-
 /**
- * v: { stage(): 지금 단계, st(): 지금 보는 방, busy(): 방해하면 안 되는 때, away(): 방이 안 보이는 때, names(): 다른 사람 이름, seed, uids, me, store, audio }
+ * v: { stage(): 지금 단계, st(): 지금 보는 방, busy(): 방해하면 안 되는 때, away(): 방이 안 보이는 때, names(): 다른 사람 이름, audio }
  */
 export function haunt(cfg, el, v) {
   const L = LEVEL[cfg.level], still = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const between = (a, b) => a + Math.random() * (b - a), pick = (xs) => xs[Math.floor(Math.random() * xs.length)];
-  el.insertAdjacentHTML('beforeend', `<div class="haunt${still ? ' still' : ''}"><svg class="odd" viewBox="0 0 390 560" preserveAspectRatio="xMidYMid meet"></svg><div class="shade"></div><div class="dim"></div><div class="pass"></div><p class="murmur" aria-hidden="true"></p></div><div class="scare" aria-hidden="true"></div>`);
-  const $ = (q) => el.querySelector(q), layer = $('.haunt'), odd = $('.odd'), shade = $('.shade'), murmur = $('.murmur'), scare = $('.scare');
+  el.insertAdjacentHTML('beforeend', `<div class="haunt${still ? ' still' : ''}"><svg class="odd" viewBox="0 0 390 560" preserveAspectRatio="xMidYMid meet"></svg><div class="shade"></div><div class="dim"></div><div class="pass"></div><p class="murmur" aria-hidden="true"></p></div>`);
+  const $ = (q) => el.querySelector(q), layer = $('.haunt'), odd = $('.odd'), shade = $('.shade'), murmur = $('.murmur');
   const timers = new Set(), later = (ms, fn) => { const t = setTimeout(() => { timers.delete(t); fn(); }, ms); timers.add(t); };
-  const plan = planScares(cfg, v.seed, v.uids), [was, marks] = (v.store.get('scare') || '').split(':'), done = new Set(was === String(v.seed) ? [...marks].map(Number) : []);
-  let next = between(35, 60), last = '', bag = [], touched = Date.now(), idleStep = 0, idleFree = 0, stage = v.stage(), calmInStage = 0, at = null, away = 0, wasBusy = false, prev = Date.now(), dead = false, scaring = false, lastOdd = 0, lastBoo = 0, gone = false;
+  let next = between(35, 60), last = '', bag = [], touched = Date.now(), idleStep = 0, idleFree = 0, stage = v.stage(), at = null, away = 0, wasBusy = false, prev = Date.now(), dead = false, lastOdd = 0, gone = false;
   const play = (name, pan = 0, vol = 1) => v.audio.playAt(name, pan, vol * L.vol);
 
   const say = (text) => {
@@ -55,15 +46,6 @@ export function haunt(cfg, el, v) {
   };
   /** 눈에 보이는 것을 모두 거둔다. 확대 화면이나 알림을 읽는 데 방해하지 않기 위해서다 */
   const calm = () => { for (const t of timers) clearTimeout(t); timers.clear(); layer.classList.remove('say', 'low', 'flick', 'go'); shade.style.opacity = 0; idleStep = 0; };
-  const boo = (s) => {
-    scaring = true; done.add(s.i); v.store.set('scare', `${v.seed}:${[...done].join('')}`); lastBoo = Date.now();
-    calm(); v.audio.hush(4200); layer.classList.add('low');
-    later(2300, () => {
-      scare.innerHTML = cfg.face; scare.classList.add('on', ...(still ? ['still'] : []));
-      play('hSting', 0, 1.1); navigator.vibrate?.([30, 40, 260]);
-      later(still ? 1300 : 850, () => { scare.classList.remove('on', 'still'); scare.innerHTML = ''; layer.classList.remove('low'); scaring = false; next = between(...L.gap) + 40; touched = Date.now(); });
-    });
-  };
   const changeRoom = () => {
     // 자리를 비웠다가 돌아온 방에만, 가끔, 무언가 달라져 있다. 다시 나갔다 오면 사라진다
     odd.innerHTML = '';
@@ -75,15 +57,15 @@ export function haunt(cfg, el, v) {
     if (dead) return;
     const now = Date.now(), dt = Math.min(1, (now - prev) / 1000); prev = now;
     const st = v.st(), busy = v.busy(), k = v.stage();
-    if (k !== stage) { stage = k; calmInStage = 0; odd.innerHTML = ''; }
+    if (k !== stage) { stage = k; odd.innerHTML = ''; }
     v.audio.gloom(L.drone * (cfg.rest?.includes(k) ? 0.15 : 0.5 + 0.5 * Math.min(1, k / cfg.peak)));
     // 방을 안 보고 있던 사이에만 방이 달라진다
     if (v.away()) { away += dt; gone = true; layer.classList.add('gone'); }
     else if (gone || at !== st) { if (at !== null && at !== st) away = 99; changeRoom(); away = 0; at = st; gone = false; layer.classList.remove('gone'); }
-    if (busy) { touched = now; if (!wasBusy && !scaring) calm(); wasBusy = true; layer.classList.add('off'); return; }
+    if (busy) { touched = now; if (!wasBusy) calm(); wasBusy = true; layer.classList.add('off'); return; }
     if (wasBusy) { wasBusy = false; layer.classList.remove('off'); }
-    if (scaring || cfg.rest?.includes(k)) return;
-    calmInStage += dt; next -= dt;
+    if (cfg.rest?.includes(k)) return;
+    next -= dt;
     const idle = (now - touched) / 1000;
     // 오래 멈춰 있으면 가장자리부터 어두워지고, 무언가 가까워진다
     const lull = (now - Math.max(touched, idleFree)) / 1000;
@@ -91,8 +73,6 @@ export function haunt(cfg, el, v) {
     if (idleStep === 0 && lull > 32) { idleStep = 1; play('hNear', 0.6, 0.6); }
     else if (idleStep === 1 && lull > 46) { idleStep = 2; play('hBreath', -0.5, 0.9); }
     else if (idleStep === 2 && lull > 58) { idleStep = 3; say(pick(cfg.still)); later(5000, () => { shade.style.opacity = 0; idleStep = 0; idleFree = Date.now() + 120000; next = Math.max(next, 30); }); }
-    const s = plan.find((x) => !done.has(x.i) && (x.to === 'all' || x.to === v.me) && k >= x.stage && k <= x.stage + 1 && calmInStage > x.wait && now - lastBoo > 180000);
-    if (s && idle > 2.5) { boo(s); return; }
     if (next > 0 || idle < 1.5 || idleStep) return;
     // 카드 뭉치처럼 섞어 두고 하나씩 꺼낸다. 한 종류만 되풀이되지 않는다
     if (!bag.length) bag = Object.entries(KINDS).flatMap(([n, w]) => (cfg.skip?.includes(n) ? [] : Array(w).fill(n))).sort(() => Math.random() - 0.5);
@@ -100,9 +80,9 @@ export function haunt(cfg, el, v) {
     next = between(...L.gap); fire[last]();
   }
   return {
-    tick, calm: () => { if (!scaring) calm(); layer.classList.add('off', 'gone'); },
+    tick, calm: () => { calm(); layer.classList.add('off', 'gone'); },
     touch() { touched = Date.now(); if (idleStep) { idleFree = touched + 60000; idleStep = 0; shade.style.opacity = 0; } },
-    stop() { dead = true; for (const t of timers) clearTimeout(t); timers.clear(); layer.remove(); scare.remove(); },
-    test: { fire, boo: () => boo({ i: 9 }), plan, odd: (o) => { odd.innerHTML = oddSvg(o); } },
+    stop() { dead = true; for (const t of timers) clearTimeout(t); timers.clear(); layer.remove(); },
+    test: { fire, odd: (o) => { odd.innerHTML = oddSvg(o); } },
   };
 }

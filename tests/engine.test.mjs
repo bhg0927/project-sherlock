@@ -7,7 +7,7 @@ import { newGame, apply, claim } from '../js/engine.js';
 import { kit, unpack } from '../js/loader.js';
 import { names as sounds } from './sounds.mjs';
 import { playRoam } from './roam.mjs';
-import { oddKinds, planScares } from '../js/haunt.js';
+import { oddKinds } from '../js/haunt.js';
 
 async function get(m) {
   if (!m.packed) return (await import(`../scenarios/${m.id}.js`)).default(kit);
@@ -89,7 +89,7 @@ test('함께 돌아다니기: 이동, 건네기, 동시에 집기, 이어받기,
   const late = claim(go(g, 'c', '@go', 'B'), 'd', 'c', false, scn); assert.deepEqual(late.s.who.d, { at: 'B', bag: [] }); assert.deepEqual(late.seats.d, late.seats.c);
   const h = { type: '@hint', data: { topic: 'k', have: 0 }, uid: 'a', live: [] }, g2 = apply(g, scn, h, 1); assert.equal(g2.hint.k, 1); assert.equal(apply(g2, scn, h, 1), null);
 });
-test('으스스한 연출 설정: 어두운 시나리오에만 있고, 놀라는 장면은 두 번을 넘지 않는다', async () => {
+test('으스스한 연출 설정: 어두운 시나리오에만 있고, 갑자기 놀라는 장면은 없다', async () => {
   for (const m of scenarios) {
     const scn = await get(m), h = scn.haunt;
     if (m.mood === 'bright' || m.hidden) { assert.equal(h, undefined, m.id); continue; }
@@ -97,7 +97,6 @@ test('으스스한 연출 설정: 어두운 시나리오에만 있고, 놀라는
     const ids = (scn.roam?.places || scn.stations).map((x) => x.id);
     for (const k of [...Object.keys(h.odd), ...Object.keys(h.lines).filter((x) => x !== '*')]) assert.ok(ids.includes(k), `${m.id}: 없는 방`);
     for (const o of Object.values(h.odd).flat()) assert.ok(oddKinds.includes(o.draw[0]) && o.draw.slice(1).every(Number.isFinite), `${m.id}: 그림 설정 오류`);
-    assert.ok(h.scare.length <= 2 && (!h.scare.length || h.face.startsWith('<svg')), m.id);
-    for (const p of planScares(h, 5, ['a', 'b'])) assert.ok(p.stage > 1 && p.stage < scn.stages && !h.rest.includes(p.stage), `${m.id}: 놀라는 장면의 단계 오류`);
+    assert.ok(!('scare' in h) && !('face' in h), m.id);
   }
 });
