@@ -222,7 +222,7 @@ function openGame() {
     if (!v.showing && !$('.sheet') && Date.now() - v.idle > 70000) { v.idle = Date.now(); const xs = scn.ambient(cur()); if (xs?.length && !game.done) say(xs[Math.floor(Math.random() * xs.length)]); }
   }, 250);
 }
-const LIGHTS_OUT = { title: '불을 꺼 주세요', text: '방의 불을 끄고, 소리를 키우세요.\n가끔 보이거나 들리는 이상한 것은 단서가 아닙니다.\n눌러지지 않는다면, 못 본 척하세요.', next: '불을 껐다' };
+const LIGHTS_OUT = { title: '불을 꺼 주세요', text: '방의 불을 끄고, 소리를 키우세요.', next: '불을 껐다' };
 const cur = () => ({ s: game.s, st: view.st, focus: view.focus, ui: (view.uis[view.st] ||= {}), now: net.now(), mine: view.mine, load: game.load, ...(scn.roam ? roamView(game, me, live()) : {}) });
 const sameTag = (a, b) => a.nodeType === b.nodeType && a.nodeName === b.nodeName;
 function morph(a, b) {
