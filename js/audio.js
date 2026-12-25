@@ -1,5 +1,5 @@
 // 음원 파일 없이 전부 합성하는 소리.
-let ac, master, amb, muted = localStorage.getItem('sherlock:mute') === '1';
+let ac, master, amb, dest = null, muted = localStorage.getItem('sherlock:mute') === '1';
 const T = () => ac.currentTime;
 
 export function unlock() {
@@ -35,7 +35,7 @@ function env(t, a, peak, d) {
   g.gain.setValueAtTime(0.0001, t);
   g.gain.linearRampToValueAtTime(peak, t + a);
   g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
-  g.connect(master);
+  g.connect(dest || master);
   return g;
 }
 function hiss(t, dur, freq, peak, type = 'bandpass', q = 1, a = 0.01, toF) {
@@ -107,9 +107,27 @@ const S = {
   ringing: (t) => { for (const d of [0, 1.1]) for (let i = 0; i < 12; i++) { tone(t + d + i * 0.055, i % 2 ? 1180 : 940, 0.05, 0.13, 'triangle'); } },
   speaker: (t) => { [659, 523, 587, 392].forEach((f, i) => bell(t + i * 0.36, f * (1 - i * 0.004), 0.12, 1.3)); hiss(t + 1.5, 0.9, 1800, 0.1, 'bandpass', 3, 0.05); },
   cheer: (t) => { hiss(t, 1.8, 1300, 0.28, 'bandpass', 0.7, 0.25, 1700); for (let i = 0; i < 12; i++) tone(t + Math.random() * 1.1, 480 + Math.random() * 420, 0.22, 0.045, 'triangle', 760 + Math.random() * 420, 0.05); [784, 988, 1175, 1568].forEach((f, i) => bell(t + 0.1 + i * 0.1, f, 0.1, 0.9)); },
+  // 으스스한 연출 전용 소리(haunt.js). 단서로 쓰는 소리와 헷갈리지 않게 다른 소리를 쓴다. 휴대폰 스피커에서도 들리도록 200Hz 위를 섞는다
+  hNear: (t) => [0, 0.95, 1.85, 2.7, 3.5].forEach((d, i) => { const p = 0.1 + i * 0.11; hiss(t + d, 0.1, 260 + i * 25, p * 1.6, 'lowpass', 1); hiss(t + d + 0.05, 0.16, 620, p * 0.3, 'bandpass', 2, 0.03); tone(t + d + 0.02, 118, 0.13, p, 'triangle', 64); }),
+  hBreath: (t) => { hiss(t, 1.3, 520, 0.3, 'bandpass', 1.1, 0.7, 980); hiss(t + 1.9, 2, 900, 0.34, 'bandpass', 1.1, 0.25, 260); tone(t + 1.95, 96, 1.6, 0.05, 'sawtooth', 71, 0.4); },
+  hWhisper: (t) => { let d = 0; for (let i = 0; i < 11; i++) { const l = 0.07 + Math.random() * 0.14; hiss(t + d, l, 1500 + Math.random() * 3200, 0.1 + Math.random() * 0.12, 'bandpass', 3.5, 0.03, 1300 + Math.random() * 2500); d += l + (Math.random() < 0.25 ? 0.22 : 0.03); } },
+  hWood: (t) => { tone(t, 170, 0.5, 0.12, 'sawtooth', 118, 0.12); tone(t + 0.35, 212, 0.34, 0.07, 'sawtooth', 150, 0.08); hiss(t + 0.7, 0.05, 480, 0.4, 'bandpass', 3); },
+  hScratch: (t) => { for (const d of [0, 0.7, 1.15]) hiss(t + d, 0.32, 1700, 0.2, 'bandpass', 9, 0.05, 3300 - d * 600); },
+  hSwish: (t) => { hiss(t, 1.3, 260, 0.4, 'bandpass', 1.6, 0.5, 900); },
+  hLamp: (t) => { for (const d of [0, 0.5, 0.62, 1.5]) { hiss(t + d, 0.05, 3900, 0.18, 'highpass', 0.7); tone(t + d, 118, 0.22, 0.07, 'sawtooth'); } },
+  hSting: (t) => { for (const f of [233, 247, 392, 415, 698, 740, 1109]) tone(t, f, 1.1, 0.085, 'sawtooth', f * 1.09, 0.02); hiss(t, 0.7, 2600, 0.4, 'bandpass', 0.6, 0.02, 700); tone(t, 90, 0.9, 0.35, 'sine', 36); },
 };
 export const names = Object.keys(S);
 export function play(name) { if (ac && ac.state === 'running' && S[name]) S[name](T() + 0.01); }
+// 잡음으로 만든 작은 소리는 배경음에 묻히지 않게 키운다
+const BOOST = { hBreath: 2.2, hWhisper: 3, hScratch: 3, hWood: 2, hSwish: 1.8, hSting: 1.35 };
+/** 왼쪽(-1)이나 오른쪽(1)에서 들리는 소리 */
+export function playAt(name, pan = 0, vol = 1) {
+  if (!ac || ac.state !== 'running' || !S[name]) return;
+  const g = ac.createGain(); g.gain.value = vol * (BOOST[name] || 1);
+  if (ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = pan; g.connect(p).connect(master); } else g.connect(master);
+  dest = g; try { S[name](T() + 0.01); } finally { dest = null; }
+}
 export function note(freq, soft) { if (ac && ac.state === 'running') bell(T() + 0.01, freq, soft ? 0.13 : 0.24); }
 
 export function ambience(mood) {
@@ -190,6 +208,21 @@ export function ambience(mood) {
   }
   if (mood !== 'bright' && mood !== 'train') for (const f of [41.2, 58.3, 87.1, 123.9]) { const o = ac.createOscillator(), v = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = f; v.gain.value = 0.014; const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 240; o.connect(lp).connect(v).connect(deep); lfo(o.frequency, 0.06 + f / 900, f * 0.012); o.start(); nodes.push(o); }
   amb = { mood, out, nodes, timer, deep };
+}
+/** 가까운 곳에서 낮게 우는 소리. 두 음이 아주 조금 어긋나 천천히 맥놀이한다 */
+export function gloom(level) {
+  if (!amb || amb.gl === level) return;
+  if (!amb.gloom) {
+    const g = ac.createGain(), lp = ac.createBiquadFilter(); g.gain.value = 0; lp.type = 'lowpass'; lp.frequency.value = 330; lp.connect(g).connect(amb.out);
+    for (const [f, p] of [[49, 0.09], [49.4, 0.09], [98.3, 0.03], [207, 0.011], [208.1, 0.011], [220.4, 0.007]]) { const o = ac.createOscillator(), v = ac.createGain(); o.type = f < 60 ? 'triangle' : 'sawtooth'; o.frequency.value = f; v.gain.value = p; o.connect(v).connect(lp); o.start(); amb.nodes.push(o); }
+    amb.gloom = g;
+  }
+  amb.gl = level; amb.gloom.gain.setTargetAtTime(level, T(), 5);
+}
+/** 배경음이 뚝 끊겼다가 천천히 돌아온다 */
+export function hush(ms) {
+  if (!amb) return;
+  const g = amb.out.gain, t = T(); g.cancelScheduledValues(t); g.setTargetAtTime(0, t, 0.12); g.setTargetAtTime(1, t + ms / 1000, 1.6);
 }
 export function dread(level) { if (amb && amb.level !== level) { amb.level = level; amb.deep.gain.setTargetAtTime(level, T(), 3); } }
 export function stopAmbience() {

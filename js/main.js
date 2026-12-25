@@ -4,6 +4,7 @@ import { LocalNet, FirebaseNet, canMultiplay, cleanCode, saveRecord, readRecords
 import { load, list } from './loader.js';
 import { hero, cover } from './cover.js';
 import * as audio from './audio.js';
+import { haunt } from './haunt.js';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -134,7 +135,7 @@ async function lobby() {
     app.innerHTML = `<main class="menu lobby"><div class="banner">${cover(meta.id)}</div><div><p class="muted">${esc(meta.title)}${min === most ? ` · ${most}인용` : ''}</p><h1>모두 모이는 중</h1></div><div class="code">${esc(net.code)}</div><div class="qr"></div>
       <div class="row"><button class="btn alt" id="share">초대 링크 보내기</button></div><h2>참가자 <span id="cnt"></span></h2><ul class="people"></ul>
       ${scn.wish ? `<h2>${esc(scn.wish.title)}</h2><div class="wishes">${scn.stations.map((x) => `<button class="btn alt" data-w="${x.id}">${esc(x.name)}</button>`).join('')}<button class="btn alt wide" data-w="">${esc(scn.wish.none)}</button></div><p class="muted">${esc(scn.wish.note)}</p>` : ''}
-      <p class="note">${esc(scn.rule || '서로 목소리가 들리는 곳에 모여 주세요. 화면은 보여주지 말고 말로만 설명하는 것이 규칙입니다. 소리를 켜면 더 재미있습니다.')}</p>
+      <p class="note">${esc(scn.rule || '서로 목소리가 들리는 곳에 모여 주세요. 화면은 보여주지 말고 말로만 설명하는 것이 규칙입니다. 소리를 켜면 더 재미있습니다.')}</p>${scn.haunt?.level > 1 ? '<p class="note">무서운 연출이 있는 이야기입니다. 갑자기 놀라는 장면도 있습니다. 방의 불을 끄고 소리를 키우면 더 좋습니다.</p>' : ''}
       <p class="err" role="alert"></p><button class="btn" id="begin">모두 모였으면 시작</button><button class="btn alt" id="quit">나가기</button>${scn.notice ? `<p class="muted fan">${esc(scn.notice)}</p>` : ''}</main>`;
     app.querySelectorAll('[data-w]').forEach((b) => { b.onclick = () => { audio.play('page'); net.transact((cur) => (cur.status === 'lobby' ? { ...cur, wish: { ...cur.wish, [me]: b.dataset.w || null } } : null)).catch((e) => { $('.err').textContent = e.message; }); }; });
     $('#share').onclick = async () => {
@@ -201,19 +202,27 @@ function openGame() {
   tabs();
   bindScene($('.scene'));
   if (scn.layers) fitLayers(v);
+  if (scn.haunt && !game.done) v.spook = haunt(scn.haunt, $('.stage'), {
+    seed: game.seed, uids: Object.keys(game.seats), me, store, audio, stage: () => scn.stage(game.s), st: () => view?.st,
+    names: () => Object.keys(game.seats).filter((u) => u !== me).map((u) => players[u]?.name).filter(Boolean),
+    away: () => !!v.focus || document.hidden || !!$('.sheet'),
+    busy: () => view !== v || v.ended || !!game.done || document.hidden || !!v.focus || v.showing || !!v.queue.length || !!$('.sheet') || v.animUntil > Date.now() || $('.caption').classList.contains('on') || (scn.haunt.pause || scn.live)(cur()),
+  });
   navigator.wakeLock?.request('screen').catch(() => {});
   paint();
   if (game.done) finish();
-  else if (net.now() - game.t0 < 20000 && told !== game.t0) { told = game.t0; story(pagesOf(scn.intro), () => audio.ambience(scn.mood)); } else audio.ambience(scn.mood);
+  else if (net.now() - game.t0 < 20000 && told !== game.t0) { told = game.t0; story([...(scn.haunt?.level > 1 ? [LIGHTS_OUT] : []), ...pagesOf(scn.intro)], () => audio.ambience(scn.mood)); } else audio.ambience(scn.mood);
   const loop = setInterval(() => {
-    if (view !== v) { clearInterval(loop); return; }
+    if (view !== v) { clearInterval(loop); v.spook?.stop(); return; }
     const t = Math.max(0, Math.floor(((game.done || net.now()) - game.t0) / 1000));
     $('.time').textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
     if (!v.showing && v.queue.length && !$('.sheet')) nextEvent();
+    v.spook?.tick();
     if (!v.ended && (scn.live(cur()) || v.animUntil > Date.now())) paint();
     if (!v.showing && !$('.sheet') && Date.now() - v.idle > 70000) { v.idle = Date.now(); const xs = scn.ambient(cur()); if (xs?.length && !game.done) say(xs[Math.floor(Math.random() * xs.length)]); }
   }, 250);
 }
+const LIGHTS_OUT = { title: '불을 꺼 주세요', text: '방의 불을 끄고, 소리를 키우세요.\n가끔 보이거나 들리는 이상한 것은 단서가 아닙니다.\n눌러지지 않는다면, 못 본 척하세요.', next: '불을 껐다' };
 const cur = () => ({ s: game.s, st: view.st, focus: view.focus, ui: (view.uis[view.st] ||= {}), now: net.now(), mine: view.mine, load: game.load, ...(scn.roam ? roamView(game, me, live()) : {}) });
 const sameTag = (a, b) => a.nodeType === b.nodeType && a.nodeName === b.nodeName;
 function morph(a, b) {
@@ -265,7 +274,7 @@ function paint(anim) {
   if (scn.roam) { roamBag(v, c); strip(); } else if (v.bag !== bag) { v.bag = bag; $('.bag').innerHTML = bag; }
   app.querySelectorAll('[data-st]').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.st === v.st); b.classList.toggle('new', v.fresh.has(b.dataset.st)); });
 }
-function focus(name) { view.focus = name; paint(name ? 'zoom' : 'back'); }
+function focus(name) { view.focus = name; if (name) view.spook?.calm(); paint(name ? 'zoom' : 'back'); }
 function say(text) {
   const el = $('.caption'); if (!el) return;
   el.textContent = text; el.classList.add('on');
@@ -290,7 +299,7 @@ function bindScene(svg) {
   const pt = (e) => { const m = svg.getScreenCTM().inverse(); return new DOMPoint(e.clientX, e.clientY).matrixTransform(m); };
   const light = (e) => { const r = stage.getBoundingClientRect(); stage.style.setProperty('--x', `${e.clientX - r.left}px`); stage.style.setProperty('--y', `${e.clientY - r.top}px`); };
   svg.addEventListener('pointerdown', (e) => {
-    light(e); view.idle = Date.now(); down = scn.roam ? e.target.closest('[data-t]')?.dataset.t : null;
+    light(e); view.idle = Date.now(); view.spook?.touch(); down = scn.roam ? e.target.closest('[data-t]')?.dataset.t : null;
     const d = e.target.closest('[data-d]');
     if (d && scn.drag) { drag = d.dataset.d; pid = e.pointerId; svg.setPointerCapture(pid); }
   });

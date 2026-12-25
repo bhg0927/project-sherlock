@@ -182,3 +182,18 @@ i.me{box-shadow:0 0 0 2px #fff6dc}i.off{opacity:.4;text-decoration:line-through}
 .park-look .spin{transition:transform 1s ease-in-out}
 .park-look .story.dawn{background:linear-gradient(#1d2740,#5d5c7a 55%,#d8a48a)}
 @media (prefers-reduced-motion:reduce){.beyond .bl,.beyond .herd,.beyond .fog{animation:none}}
+/* 으스스한 연출 (js/haunt.js). 밝은 시나리오에서는 만들어지지 않는다 */
+.haunt{position:absolute;inset:0;pointer-events:none;overflow:hidden}.haunt.off>:not(.odd),.haunt.gone>*{visibility:hidden}
+.haunt .odd{position:absolute;inset:0;width:100%;height:100%}
+.haunt .shade{position:absolute;inset:0;opacity:0;transition:opacity 1.6s;background:radial-gradient(ellipse at 50% 48%,transparent 34%,#050304b3 68%,#020102 100%)}
+.haunt .dim{position:absolute;inset:0;opacity:0;background:#030203;transition:opacity .5s}.haunt.low .dim{opacity:.42}
+.haunt.flick .dim{transition:none;animation:flick 3.2s linear}@keyframes flick{0%,100%{opacity:0}4%,9%{opacity:.6}20%{opacity:.08}38%{opacity:.12}43%,58%{opacity:.84}72%{opacity:.2}84%{opacity:.34}}
+.haunt .pass{position:absolute;top:4%;bottom:-8%;left:0;width:44%;opacity:0;border-radius:46% 46% 12% 12%/24% 24% 6% 6%;background:linear-gradient(#050305f2 70%,transparent);filter:blur(8px)}
+.haunt.go .pass{animation:pass 2.3s cubic-bezier(.4,0,.7,1)}@keyframes pass{0%{opacity:0;transform:translateX(calc(110% - 210% * var(--dir)))}18%,80%{opacity:.9}100%{opacity:0;transform:translateX(calc(110% + 210% * var(--dir)))}}
+.haunt .murmur{position:absolute;margin:0;max-width:64%;font-size:20px;line-height:1.6;letter-spacing:.06em;color:#f3ead9;text-shadow:0 0 14px #000,0 0 7px #000,0 0 3px #000,0 1px 2px #000;opacity:0;filter:blur(3px);transition:opacity 1.3s,filter 1.6s;word-break:keep-all}
+.haunt.say .murmur{opacity:.95;filter:blur(.3px)}
+.scare{position:absolute;inset:0;z-index:7;display:none;background:#020102;overflow:hidden}.scare.on{display:block}
+.scare svg{position:absolute;inset:0;width:100%;height:100%;animation:lunge .85s cubic-bezier(.1,.9,.2,1) both}
+@keyframes lunge{0%{transform:scale(.55);opacity:.2}14%{transform:scale(1.18);opacity:1}30%{transform:scale(1.13) rotate(-1.2deg)}46%{transform:scale(1.2) rotate(1.2deg)}80%{transform:scale(1.27);opacity:1}100%{transform:scale(1.35);opacity:0}}
+.scare.still svg{animation:none}
+.haunt.still .pass{display:none}.haunt.still.flick .dim{animation:none;opacity:.4;transition:opacity 1s}
