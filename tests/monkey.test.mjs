@@ -7,10 +7,12 @@ import { newGame, apply } from '../js/engine.js';
 import { kit, unpack } from '../js/loader.js';
 import { rng } from '../js/rng.js';
 import { names as sounds } from './sounds.mjs';
+import { playRoam, monkeyRoam } from './roam.mjs';
 
 for (const m of scenarios.filter((x) => x.packed)) test(`${m.id} 무작위 조작`, async () => {
   const src = unpack(readFileSync(new URL(`../scenarios/packed/${m.id}.txt`, import.meta.url), 'utf8'));
   const scn = (await import(`data:text/javascript;base64,${Buffer.from(src).toString('base64')}`)).default(kit);
+  if (scn.roam) { for (let n = m.players[0]; n <= m.players[1]; n++) for (const seed of [n, n + 50]) playRoam(scn, { id: m.id, n, seed, each: (g, now) => monkeyRoam(scn, g, now, seed * 31) }); return; }
   for (let seed = 1; seed <= 6; seed++) {
     const base = newGame(scn, { scenarioId: m.id, seed, uids: ['a', 'b', 'c', 'd'].slice(0, m.players[1]), now: 1.8e12 });
     const starts = [base]; let g = base, now = 1.8e12;

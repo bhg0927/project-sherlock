@@ -16,6 +16,6 @@
 | `database.rules.json` | Firebase 보안 규칙 |
 
 ## 점검
-`npm test` 로 모든 시나리오를 인원별로 끝까지 자동 진행합니다. `tests/multi.e2e.cjs` 는 에뮬레이터에 4명이 동시에 접속하는 점검이고, `tests/duo.e2e.cjs` 는 2인용 시나리오 점검입니다.
+`npm test` 로 모든 시나리오를 인원별로 끝까지 자동 진행합니다. `tests/multi.e2e.cjs` 는 에뮬레이터에 4명이 동시에 접속하는 점검이고, `tests/duo.e2e.cjs` 는 2인용 시나리오, `tests/roam.e2e.cjs` 는 함께 돌아다니는 시나리오 점검입니다.
 
 `vendor/` 에는 Firebase JS SDK 13.5.1(Apache-2.0)과 qrcode-generator 2.0.4(MIT)가 들어 있습니다.

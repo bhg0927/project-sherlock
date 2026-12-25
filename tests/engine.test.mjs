@@ -6,6 +6,7 @@ import { scenarios } from '../scenarios/index.js';
 import { newGame, apply, claim } from '../js/engine.js';
 import { kit, unpack } from '../js/loader.js';
 import { names as sounds } from './sounds.mjs';
+import { playRoam } from './roam.mjs';
 
 async function get(m) {
   if (!m.packed) return (await import(`../scenarios/${m.id}.js`)).default(kit);
@@ -13,7 +14,9 @@ async function get(m) {
   return (await import(`data:text/javascript;base64,${Buffer.from(src).toString('base64')}`)).default(kit);
 }
 for (const m of scenarios) test(m.id, async () => {
-  const scn = await get(m), ids = scn.stations.map((s) => s.id);
+  const scn = await get(m);
+  if (scn.roam) { for (let n = m.players[0]; n <= m.players[1]; n++) for (let seed = 1; seed <= 60; seed++) playRoam(scn, { id: m.id, n, seed: seed * 7919, look: seed <= 2 }); return; }
+  const ids = scn.stations.map((s) => s.id);
   for (let n = m.players[0]; n <= m.players[1]; n++) for (let seed = 1; seed <= 60; seed++) {
     const uids = [...Array(n)].map((_, i) => `p${i}`);
     let g = newGame(scn, { scenarioId: m.id, seed: seed * 7919, uids, now: 1.8e12 }), now = 1.8e12;
@@ -64,4 +67,24 @@ test('늦게 온 사람은 같은 방을 함께 쓰고, 끊긴 자리는 통째�
   assert.deepEqual(claim(g, 'c', 'b', false).seats, { a: ['A'], b: ['B'], c: ['C'] });
   assert.deepEqual(claim(g, 'a', 'b', true).seats, { a: ['A', 'B', 'C'] });
   assert.equal(claim(g, 'a', 'x', true), null);
+});
+
+test('함께 돌아다니기: 이동, 건네기, 동시에 집기, 이어받기, 늦게 온 사람', () => {
+  const scn = {
+    stations: ['p', 'q', 'r'].map((id) => ({ id })), layout: () => [['p'], ['q'], ['r']], init: () => ({ key: 1 }), stage: () => 1, hints: () => [], topics: () => [{ key: 'k', title: 't', hints: ['1', '2'] }],
+    act: (s, a, { bag }) => { if (a.type === 'take' && s.key) { s.key = 0; bag.push('key'); } },
+    roam: { start: 'A', open: () => ['A', 'B'], items: { key: { name: '열쇠' } } },
+  }, go = (g, uid, type, data, st = g.s.who[uid].at) => apply(g, scn, { type, data, st, uid, live: ['a', 'b', 'c'] }, 1);
+  let g = newGame(scn, { scenarioId: 'x', seed: 1, uids: ['a', 'b', 'c'], now: 0 });
+  assert.equal(go(g, 'a', '@go', 'C'), null); // 아직 열리지 않은 곳
+  g = go(g, 'a', 'take'); assert.deepEqual(g.s.who.a.bag, ['key']);
+  assert.equal(go(g, 'b', 'take'), null); // 같은 순간 집어도 한 사람만 가진다
+  g = go(g, 'b', '@go', 'B'); assert.equal(go(g, 'a', '@give', { item: 'key', to: 'b' }), null); // 다른 곳에 있으면 못 건넨다
+  assert.equal(go(g, 'b', 'take', null, 'A'), null); // 이미 떠난 곳의 물건은 만질 수 없다
+  g = go(g, 'b', '@go', 'A'); g = go(g, 'a', '@give', { item: 'key', to: 'b' }); assert.deepEqual([g.s.who.a.bag, g.s.who.b.bag], [[], ['key']]);
+  assert.equal(go(g, 'a', '@give', { item: 'key', to: 'c' }), null); // 두 번 건넬 수 없다
+  const abs = [...g.seats.a, ...g.seats.b].sort();
+  const whole = claim(g, 'a', 'b', true, scn); assert.deepEqual(whole.seats.a.sort(), abs); assert.deepEqual(whole.s.who.a.bag, ['key']); assert.equal(whole.s.who.b, undefined);
+  const late = claim(go(g, 'c', '@go', 'B'), 'd', 'c', false, scn); assert.deepEqual(late.s.who.d, { at: 'B', bag: [] }); assert.deepEqual(late.seats.d, late.seats.c);
+  const h = { type: '@hint', data: { topic: 'k', have: 0 }, uid: 'a', live: [] }, g2 = apply(g, scn, h, 1); assert.equal(g2.hint.k, 1); assert.equal(apply(g2, scn, h, 1), null);
 });

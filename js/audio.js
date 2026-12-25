@@ -104,6 +104,8 @@ const S = {
   coin: (t) => { bell(t, 1976, 0.13, 0.4); bell(t + 0.09, 2637, 0.14, 0.8); },
   giggle: (t) => [0, 0.1, 0.2, 0.32, 0.42].forEach((d, i) => tone(t + d, 760 - i * 45, 0.07, 0.13, 'triangle', 980 - i * 50)),
   squeak: (t) => { tone(t, 1700, 0.08, 0.14, 'sine', 2500); tone(t + 0.13, 1900, 0.1, 0.14, 'sine', 2700); },
+  ringing: (t) => { for (const d of [0, 1.1]) for (let i = 0; i < 12; i++) { tone(t + d + i * 0.055, i % 2 ? 1180 : 940, 0.05, 0.13, 'triangle'); } },
+  speaker: (t) => { [659, 523, 587, 392].forEach((f, i) => bell(t + i * 0.36, f * (1 - i * 0.004), 0.12, 1.3)); hiss(t + 1.5, 0.9, 1800, 0.1, 'bandpass', 3, 0.05); },
   cheer: (t) => { hiss(t, 1.8, 1300, 0.28, 'bandpass', 0.7, 0.25, 1700); for (let i = 0; i < 12; i++) tone(t + Math.random() * 1.1, 480 + Math.random() * 420, 0.22, 0.045, 'triangle', 760 + Math.random() * 420, 0.05); [784, 988, 1175, 1568].forEach((f, i) => bell(t + 0.1 + i * 0.1, f, 0.1, 0.9)); },
 };
 export const names = Object.keys(S);
@@ -150,6 +152,23 @@ export function ambience(mood) {
     lfo(osc(174.6, 0.012, 'triangle').gain, 0.043, 0.01);
     const scale = [587, 659, 698, 880, 932, 1175, 1319];
     timer = setInterval(() => { if (Math.random() < 0.5) { const n = 1 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) bell(T() + 0.02 + i * 0.34, scale[Math.floor(Math.random() * 7)], 0.055, 2.2); } }, 4200);
+  } else if (mood === 'park') {
+    // 멀리서 들려오는, 태엽이 풀려 가는 왈츠. 한 소절씩 끊기고 바람 소리가 사이를 채운다
+    f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = 0.8; ng.gain.value = 0.09; lfo(f.frequency, 0.08, 170);
+    lfo(osc(65.4, 0.035, 'sine').gain, 0.05, 0.02);
+    const hz = (m) => 440 * 2 ** ((m - 69) / 12);
+    const reed = (t, m, p, d) => { for (const k of [1, 1.009]) { const o = ac.createOscillator(), v = ac.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(hz(m) * k, t); o.frequency.linearRampToValueAtTime(hz(m) * k * 0.985, t + d); v.gain.setValueAtTime(0.0001, t); v.gain.linearRampToValueAtTime(p, t + 0.05); v.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(v).connect(out); o.start(t); o.stop(t + d + 0.05); } };
+    const airs = [[[69, 72, 76], [74, 72, 71], [69, 0, 0]], [[76, 77, 76], [72, 0, 69], [71, 0, 0]], [[64, 69, 72], [71, 69, 68], [69, 0, 0]], [[72, 71, 69], [68, 0, 71], [64, 0, 0]]];
+    let next = T() + 1.5, k = 0;
+    timer = setInterval(() => {
+      if (next < T()) next = T() + 0.2;
+      while (next < T() + 1.6) {
+        const air = airs[Math.floor(k / 9) % 4], bar = Math.floor((k % 9) / 3), q = k % 3, m = air[bar][q], beat = 0.52 + bar * 0.07; // 소절 끝으로 갈수록 느려진다
+        if (m) reed(next, m, 0.022, beat * 1.7);
+        if (!q) reed(next, [45, 40, 45][bar], 0.02, beat * 1.4);
+        next += beat; if (++k % 9 === 0) next += 2.5 + Math.random() * 3;
+      }
+    }, 500);
   } else if (mood === 'train') {
     // 낮은 바퀴 소리와 '덜컹, 덜컹'. deep 층은 dread 만큼 커진다
     f.type = 'lowpass'; f.frequency.value = 420; ng.gain.value = 0.13; lfo(f.frequency, 0.09, 90); // 휴대폰 스피커에서도 들리도록 중간 음역까지 낸다

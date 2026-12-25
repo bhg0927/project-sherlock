@@ -152,3 +152,33 @@ label{display:grid;gap:6px;font-size:15px;color:var(--muted)}
 .ride .story.dawn{background:linear-gradient(#26304a,#6d5a72 55%,#d9a074)}
 @media (prefers-reduced-motion:reduce){.ride .scene,.beyond .lampbox{animation:none}}
 .ride .lantern{background:radial-gradient(circle at var(--x,50%) var(--y,55%),#ffcf7a1c 0,#1a100814 80px,#0506109e 150px,#040409c4 230px)}
+
+/* 함께 돌아다니기(scn.roam): 장소 줄, 지도, 소지품. 다른 시나리오에는 쓰이지 않는다 */
+.tabs.roam button{flex:1 1 0;min-width:0;min-height:52px;padding:4px 2px 5px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;color:#cbbd9f}
+.tabs.roam b{font-size:13px;font-weight:700;letter-spacing:-.04em;white-space:nowrap}.tabs.roam span,.park span{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;min-height:18px}
+.tabs.roam .over b::after,.park .over b::after{content:' ✓';color:#8fb58a}
+.tabs.roam button:first-child:nth-last-child(n+6),.tabs.roam button:first-child:nth-last-child(n+6)~button{padding-inline:0}.tabs.roam button:first-child:nth-last-child(n+6) b,.tabs.roam button:first-child:nth-last-child(n+6)~button b{font-size:11.5px;letter-spacing:-.07em}
+.tabs.roam .new::after{top:3px;right:3px}
+.roam i,.park i,.people i{font-style:normal;font-size:11px;line-height:17px;width:18px;height:18px;border-radius:9px;text-align:center;color:#17110f;font-weight:700;display:inline-block;border:1px solid #17110f}
+i.h0{background:#e6c35c}i.h1{background:#8fc7c0}i.h2{background:#e59a83}i.h3{background:#b9a6dc}i.h4{background:#a9c77e}i.h5{background:#e3b0c8}
+i.me{box-shadow:0 0 0 2px #fff6dc}i.off{opacity:.4;text-decoration:line-through}
+.bar button{white-space:nowrap}
+.bag.roam{flex-wrap:wrap;justify-content:flex-end;max-width:64%;pointer-events:none}.bag.roam button{pointer-events:auto;min-height:36px;background:#17110fe0;border:1px solid var(--gold);padding:5px 10px;font-size:14px;color:#e5c469;border-radius:3px}.bag.roam .gift{border-style:dashed;border-color:#8fc7c0;color:#a9d8d2}
+.park{position:relative;border:3px solid var(--ink);box-shadow:0 0 0 1px #6b5733;flex:none}.park svg{display:block;width:100%;height:auto}
+.park button,.park em{position:absolute;transform:translate(-50%,-50%)}.park button{min-width:88px;min-height:48px;padding:5px 8px;background:#17110fe6;border:2px solid #6b5733;border-radius:4px;color:#f0dfb4;display:grid;gap:2px;justify-items:center}
+.park button[aria-pressed=true]{border-color:var(--gold);background:#3a2d22}.park b{font-size:15px;white-space:nowrap}.park em{font-style:normal;font-size:12px;color:#8c96ad;white-space:nowrap}
+.park .new::after,.key .dot{content:'';width:12px;height:12px;border-radius:9px;background:#e0533f;border:1px solid var(--ink)}.park .new::after{position:absolute;top:-5px;right:-5px}.key .dot{display:inline-block;vertical-align:-1px}
+.goals{margin:0;padding:0;list-style:none;display:grid;gap:8px;line-height:1.5}.goals li{padding-left:12px;border-left:3px solid var(--gold)}.goals .ok{opacity:.55;border-color:#8fb58a}
+.map .people small{color:var(--muted);font-size:14px}.map .people .btn{width:100%;margin-top:8px}
+.topic{display:grid;gap:10px;padding:12px 14px;background:#1c1716;border:1px solid #4d4030;border-radius:3px}
+
+/* 유원지(look: 'park'). 전구와 목마는 따로 합성되는 층에서 투명도와 위치만 바꾼다 */
+.park-look{--x:0}
+.beyond .bl{position:absolute;inset:0;will-change:opacity;animation:bulb 2.7s ease-in-out infinite alternate}.beyond .bl svg,.beyond .ring svg{display:block;width:390px;height:560px}
+.beyond .bl:nth-child(3n+2){animation-delay:-.9s}.beyond .bl:nth-child(3n){animation-delay:-1.8s}@keyframes bulb{from{opacity:.25}to{opacity:1}}
+.beyond .bl.tired{animation:tired 7s steps(1) infinite}@keyframes tired{0%,100%{opacity:.9}31%{opacity:.3}34%{opacity:.85}37%{opacity:.2}46%{opacity:.8}72%{opacity:.5}75%{opacity:.9}}
+.beyond .herd{position:absolute;left:0;top:0;width:900px;height:560px;will-change:transform;animation:herd 46s linear infinite}.beyond .herd.run{animation-duration:17s}@keyframes herd{to{transform:translate3d(-450px,0,0)}}
+.beyond .fog{position:absolute;left:-120px;top:400px;width:630px;height:150px;background:radial-gradient(closest-side,#aebfd41f,transparent);will-change:transform;animation:fog 19s ease-in-out infinite alternate}@keyframes fog{to{transform:translate3d(110px,0,0)}}
+.park-look .spin{transition:transform 1s ease-in-out}
+.park-look .story.dawn{background:linear-gradient(#1d2740,#5d5c7a 55%,#d8a48a)}
+@media (prefers-reduced-motion:reduce){.beyond .bl,.beyond .herd,.beyond .fog{animation:none}}

@@ -1,4 +1,4 @@
-import { newGame, apply, claim, MAX_PLAYERS } from './engine.js';
+import { newGame, apply, claim, roamView, MAX_PLAYERS } from './engine.js';
 import { newSeed } from './rng.js';
 import { LocalNet, FirebaseNet, canMultiplay, cleanCode, saveRecord, readRecords } from './net.js';
 import { load, list } from './loader.js';
@@ -21,7 +21,7 @@ const online = () => Object.entries(players).filter(([, p]) => p.online && p.nam
 const dev = new URLSearchParams(location.search).has('dev'); // 점검용: 숨긴 시나리오도 보인다
 const shown = list.filter((s) => dev || !s.hidden);
 const headcount = ([a, b]) => (a === b ? `<b class="only">${a}인용</b>` : `${a}~${b}명`);
-const MOOD = { bright: '밝은 분위기', mystic: '신비로운 분위기', train: '쓸쓸한 분위기' };
+const MOOD = { bright: '밝은 분위기', mystic: '신비로운 분위기', train: '쓸쓸한 분위기', park: '쓸쓸하고 서늘한 분위기' };
 const room = () => cleanCode(new URLSearchParams(location.search).get('r'));
 
 async function home(msg = '') {
@@ -122,7 +122,7 @@ function sync() {
   if (game.status === 'lobby') return lobby();
   if (!game.seats[me]) { view = null; audio.stopAmbience(); return takeover(); }
   // 방을 넘겨받거나 나눠주면 화면을 새로 연다
-  if (!view || view.seat !== game.seats[me].join()) openGame(); else if (view.mine.join() !== reach().join()) { view.mine = reach(); tabs(); }
+  if (!view || view.seat !== seatKey()) openGame(); else if (scn.roam) arrive(); else if (view.mine.join() !== reach().join()) { view.mine = reach(); tabs(); }
   receive();
 }
 
@@ -134,7 +134,7 @@ async function lobby() {
     app.innerHTML = `<main class="menu lobby"><div class="banner">${cover(meta.id)}</div><div><p class="muted">${esc(meta.title)}${min === most ? ` · ${most}인용` : ''}</p><h1>모두 모이는 중</h1></div><div class="code">${esc(net.code)}</div><div class="qr"></div>
       <div class="row"><button class="btn alt" id="share">초대 링크 보내기</button></div><h2>참가자 <span id="cnt"></span></h2><ul class="people"></ul>
       ${scn.wish ? `<h2>${esc(scn.wish.title)}</h2><div class="wishes">${scn.stations.map((x) => `<button class="btn alt" data-w="${x.id}">${esc(x.name)}</button>`).join('')}<button class="btn alt wide" data-w="">${esc(scn.wish.none)}</button></div><p class="muted">${esc(scn.wish.note)}</p>` : ''}
-      <p class="note">서로 목소리가 들리는 곳에 모여 주세요. 화면은 보여주지 말고 말로만 설명하는 것이 규칙입니다. 소리를 켜면 더 재미있습니다.</p>
+      <p class="note">${esc(scn.rule || '서로 목소리가 들리는 곳에 모여 주세요. 화면은 보여주지 말고 말로만 설명하는 것이 규칙입니다. 소리를 켜면 더 재미있습니다.')}</p>
       <p class="err" role="alert"></p><button class="btn" id="begin">모두 모였으면 시작</button><button class="btn alt" id="quit">나가기</button>${scn.notice ? `<p class="muted fan">${esc(scn.notice)}</p>` : ''}</main>`;
     app.querySelectorAll('[data-w]').forEach((b) => { b.onclick = () => { audio.play('page'); net.transact((cur) => (cur.status === 'lobby' ? { ...cur, wish: { ...cur.wish, [me]: b.dataset.w || null } } : null)).catch((e) => { $('.err').textContent = e.message; }); }; });
     $('#share').onclick = async () => {
@@ -161,17 +161,19 @@ function takeover() {
   // 정원이 찬 시나리오에서는 끊긴 자리만 이어받을 수 있다
   const full = Object.keys(game.seats).length >= limit();
   const seats = Object.entries(game.seats).map(([u, ids]) => ({ u, ids, whole: !players[u]?.online })).filter((x) => x.whole || !full);
-  app.innerHTML = `<main class="menu"><h1>이미 시작한 방입니다</h1><p>${!full ? '끊긴 자리를 이어받거나, 진행 중인 사람과 방을 나눠 쓸 수 있습니다.' : seats.length ? '접속이 끊긴 자리를 이어받을 수 있습니다.' : `${limit()}명이 모두 자리에 있어 들어갈 수 없습니다.`}</p><p class="err" role="alert"></p>${seats.map((x, i) => `<button class="card" data-i="${i}" ><b>${esc(players[x.u]?.name || '빈자리')}</b><small>${esc(rooms(x.ids))} · ${x.whole ? '눌러서 이어받기' : x.ids.length > 1 ? '눌러서 방 하나 나눠 받기' : '눌러서 같은 방에 함께 들어가기'}</small></button>`).join('')}<button class="btn alt" id="quit">나가기</button></main>`;
+  app.innerHTML = `<main class="menu"><h1>이미 시작한 방입니다</h1><p>${!full ? '끊긴 자리를 이어받거나, 진행 중인 사람과 ' + (scn.roam ? '능력을 나눠 쓸 수 있습니다.' : '방을 나눠 쓸 수 있습니다.') : seats.length ? '접속이 끊긴 자리를 이어받을 수 있습니다.' : `${limit()}명이 모두 자리에 있어 들어갈 수 없습니다.`}</p><p class="err" role="alert"></p>${seats.map((x, i) => `<button class="card" data-i="${i}" ><b>${esc(players[x.u]?.name || '빈자리')}</b><small>${esc(rooms(x.ids))} · ${x.whole ? '눌러서 이어받기' : x.ids.length > 1 ? scn.roam ? '눌러서 능력 하나 나눠 받기' : '눌러서 방 하나 나눠 받기' : scn.roam ? '눌러서 같은 능력으로 함께하기' : '눌러서 같은 방에 함께 들어가기'}</small></button>`).join('')}<button class="btn alt" id="quit">나가기</button></main>`;
   $('#quit').onclick = () => leave();
   app.querySelectorAll('[data-i]').forEach((b) => { const x = seats[b.dataset.i]; b.onclick = () => move(x.u, x.whole).catch((e) => { $('.err').textContent = e.message; }); });
 }
 const limit = () => list.find((s) => s.id === game.scenarioId).players[1];
-const move = (from, whole) => net.transact((g) => (whole || g.seats[me] || Object.keys(g.seats).length < limit() ? claim(g, me, from, whole) : null));
+const move = (from, whole) => net.transact((g) => (scn.roam && whole && players[from]?.online ? null : whole || g.seats[me] || Object.keys(g.seats).length < limit() ? claim(g, me, from, whole, scn) : null));
 
 // ── 게임 ─────────────────────────────────
 // 통로가 열리면 배정된 방 말고도 갈 수 있는 방이 생긴다
-const reach = () => scn.reach?.(game.s, game.seats[me]) || game.seats[me];
+const reach = () => (scn.roam ? [game.s.who[me].at] : 0) || scn.reach?.(game.s, game.seats[me]) || game.seats[me];
+const seatKey = () => (scn.roam ? 'roam' : game.seats[me].join());
 function tabs() {
+  if (scn.roam) return strip();
   const v = view, el = $('.tabs');
   el.hidden = v.mine.length < 2;
   el.innerHTML = v.mine.map((s) => `<button data-st="${s}">${esc(v.name(s))}</button>`).join('');
@@ -180,18 +182,19 @@ function tabs() {
 }
 function openGame() {
   const mine = reach();
-  view = { seat: game.seats[me].join(), mine, st: mine[0], focus: null, uis: Object.fromEntries(mine.map((s) => [s, {}])), seen: game.seq, queue: [], showing: false, fresh: new Set(), idle: Date.now(), animUntil: 0, dead: false, ended: false };
+  view = { seat: seatKey(), mine, st: mine[0], focus: null, uis: Object.fromEntries(mine.map((s) => [s, {}])), seen: game.seq, queue: [], showing: false, fresh: new Set(), heard: new Set(), saw: {}, near: null, idle: Date.now(), animUntil: 0, dead: false, ended: false };
   const v = view;
-  const name = (id) => scn.stations.find((s) => s.id === id).name;
-  v.name = name;
-  app.innerHTML = `<div class="game ${scn.look || ''}"><div class="bar"><span class="where"></span><span class="time"></span><button id="hint">힌트</button><button id="mute"></button><button id="menu">메뉴</button></div>
+  const name = (id) => (scn.roam?.places || scn.stations).find((s) => s.id === id).name;
+  v.name = name; v.gift = (id) => scn.stations.find((s) => s.id === id);
+  app.innerHTML = `<div class="game ${scn.look || ''}"><div class="bar"><span class="where"></span><span class="time"></span>${scn.roam ? '<button id="map">지도</button>' : ''}<button id="hint">힌트</button><button id="mute"></button><button id="menu">메뉴</button></div>
     <div class="tabs"></div>
     <div class="stage">${scn.layers ? '<div class="beyond"></div>' : ''}<svg class="scene" viewBox="0 0 390 560" preserveAspectRatio="xMidYMid meet"></svg>${scn.layers ? '<div class="beyond front"></div>' : ''}<div class="grain"></div><div class="redtint"></div><div class="lantern"></div><div class="flash"></div><div class="drops"></div>
     <button class="backbtn" hidden>← 돌아가기</button><div class="bag"></div><div class="offline" hidden>연결이 끊겼습니다. 다시 연결하는 중…</div><div class="event" role="status"></div><div class="caption" role="status"></div></div></div>`;
   $('.offline').hidden = net.online;
   $('#mute').textContent = audio.isMuted() ? '소리 끔' : '소리 켬';
   $('#mute').onclick = () => { $('#mute').textContent = audio.toggleMute() ? '소리 끔' : '소리 켬'; };
-  $('#hint').onclick = hintSheet;
+  $('#hint').onclick = scn.topics ? topicSheet : hintSheet;
+  if (scn.roam) $('#map').onclick = mapSheet;
   $('#menu').onclick = menuSheet;
   $('.backbtn').onclick = () => { audio.play('tap'); focus(null); };
   $('.event').onclick = () => { clearTimeout(v.evT); nextEvent(); };
@@ -211,7 +214,7 @@ function openGame() {
     if (!v.showing && !$('.sheet') && Date.now() - v.idle > 70000) { v.idle = Date.now(); const xs = scn.ambient(cur()); if (xs?.length && !game.done) say(xs[Math.floor(Math.random() * xs.length)]); }
   }, 250);
 }
-const cur = () => ({ s: game.s, st: view.st, focus: view.focus, ui: view.uis[view.st], now: net.now(), mine: view.mine, load: game.load });
+const cur = () => ({ s: game.s, st: view.st, focus: view.focus, ui: (view.uis[view.st] ||= {}), now: net.now(), mine: view.mine, load: game.load, ...(scn.roam ? roamView(game, me, live()) : {}) });
 const sameTag = (a, b) => a.nodeType === b.nodeType && a.nodeName === b.nodeName;
 function morph(a, b) {
   if (a.nodeType === 3) { if (a.data !== b.data) a.data = b.data; return; }
@@ -242,7 +245,7 @@ function paintLayers(v, c) {
 }
 const tmp = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
 function paint(anim) {
-  const v = view, c = cur(), svg = $('.scene'), html = scn.render(c);
+  const v = view, c = cur(), svg = $('.scene'), html = scn.roam ? scn.render(c).replace(/\{@([^}]+)\}/g, (m) => esc(plain(m))) : scn.render(c);
   const key = `${v.st}/${v.focus}`;
   if (v.key !== key) {
     svg.innerHTML = html; v.html = html; v.key = key;
@@ -251,6 +254,7 @@ function paint(anim) {
   if (scn.layers) paintLayers(v, c);
   $('.where').textContent = v.name(v.st);
   $('.backbtn').hidden = !v.focus;
+  if (scn.roam) $('.bag').hidden = !!v.focus; // 확대 화면의 위쪽을 가리지 않게 한다
   // 정전 알림이 나올 때까지는 불을 켜 둔다
   const waiting = v.queue.some((e) => e.fx === 'black');
   const cl = $('.game').classList;
@@ -258,7 +262,7 @@ function paint(anim) {
   for (const c of ['red', 'cold']) cl.toggle(c, scn.tint?.(game.s) === c);
   audio.dread(scn.dread?.(game.s) || 0);
   const bag = (scn.items?.(c) || []).map((x) => `<span>${esc(x)}</span>`).join('');
-  if (v.bag !== bag) { v.bag = bag; $('.bag').innerHTML = bag; }
+  if (scn.roam) { roamBag(v, c); strip(); } else if (v.bag !== bag) { v.bag = bag; $('.bag').innerHTML = bag; }
   app.querySelectorAll('[data-st]').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.st === v.st); b.classList.toggle('new', v.fresh.has(b.dataset.st)); });
 }
 function focus(name) { view.focus = name; paint(name ? 'zoom' : 'back'); }
@@ -269,7 +273,7 @@ function say(text) {
 }
 function act(st, type, data) {
   const s = scn;
-  net.transact((g) => apply(g, s, { type, st, data }, net.now())).catch((e) => { console.error(e); if (view) say('전달되지 않았습니다. 다시 시도해 주세요.'); });
+  net.transact((g) => apply(g, s, { type, st, data, ...(s.roam ? { uid: me, live: live() } : {}) }, net.now())).catch((e) => { console.error(e); if (view) say('전달되지 않았습니다. 다시 시도해 주세요.'); });
 }
 function api() {
   const v = view, st = v.st;
@@ -281,12 +285,12 @@ function api() {
   };
 }
 function bindScene(svg) {
-  let drag = null, pid = null;
+  let drag = null, pid = null, down = null; // down: 누르는 순간의 물건. 남이 같은 장면을 바꾸는 중이어도 다른 물건이 눌리지 않게 한다
   const stage = $('.stage');
   const pt = (e) => { const m = svg.getScreenCTM().inverse(); return new DOMPoint(e.clientX, e.clientY).matrixTransform(m); };
   const light = (e) => { const r = stage.getBoundingClientRect(); stage.style.setProperty('--x', `${e.clientX - r.left}px`); stage.style.setProperty('--y', `${e.clientY - r.top}px`); };
   svg.addEventListener('pointerdown', (e) => {
-    light(e); view.idle = Date.now();
+    light(e); view.idle = Date.now(); down = scn.roam ? e.target.closest('[data-t]')?.dataset.t : null;
     const d = e.target.closest('[data-d]');
     if (d && scn.drag) { drag = d.dataset.d; pid = e.pointerId; svg.setPointerCapture(pid); }
   });
@@ -295,9 +299,9 @@ function bindScene(svg) {
   svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', () => { drag = null; });
   svg.addEventListener('click', (e) => {
     if (game.done) return;
-    const t = e.target.closest('[data-t]');
+    const t = down || e.target.closest('[data-t]')?.dataset.t; down = null;
     if (!t) return;
-    scn.tap(t.dataset.t, cur(), api());
+    scn.tap(t, cur(), api());
     if (view) paint();
   });
 }
@@ -308,7 +312,7 @@ function receive() {
   // 단계가 넘어가면 확대 화면을 닫아 방의 변화를 보게 한다
   if (v.stage !== undefined && v.stage !== stage) v.focus = null;
   v.stage = stage;
-  for (const e of game.ev) if (e.n > v.seen) { v.seen = e.n; if (e.to === 'all' || v.mine.includes(e.to)) { if (e.quiet) audio.play(e.sfx); else v.queue.push(e); } }
+  for (const e of game.ev) if (e.n > v.seen) { v.seen = e.n; if (e.to === 'all' || v.mine.includes(e.to) || e.to === `@${me}`) { v.heard.add(e.n); if (!e.quiet) v.queue.push(e); else { audio.play(e.sfx); if (scn.roam) say(plain(e.text)); } } }
   paint();
   if (!v.showing) nextEvent();
 }
@@ -319,8 +323,8 @@ function nextEvent() {
   const e = v.queue.shift(), el = $('.event');
   if (!e) { v.showing = false; el.classList.remove('on'); paint(); if (game.done && !v.ended) finish(); return; }
   v.showing = true; v.idle = Date.now();
-  if (e.to !== 'all' && e.to !== v.st) v.fresh.add(e.to);
-  el.innerHTML = `${e.to !== 'all' && v.mine.length > 1 ? `<b>${esc(v.name(e.to))}</b>` : ''}${esc(e.text)}`;
+  if (e.to !== 'all' && e.to !== v.st && !scn.roam) v.fresh.add(e.to);
+  el.innerHTML = `${!scn.roam && e.to !== 'all' && v.mine.length > 1 ? `<b>${esc(v.name(e.to))}</b>` : ''}${esc(plain(e.text))}`;
   el.classList.add('on');
   $('.caption').classList.remove('on');
   if (e.sfx) audio.play(e.sfx);
@@ -365,13 +369,13 @@ function hintSheet() {
 }
 function logSheet() {
   const waiting = new Set(view.queue.map((e) => e.n)); // 아직 안 뜬 알림은 미리 보여주지 않는다
-  const xs = game.ev.filter((e) => (e.to === 'all' || view.mine.includes(e.to)) && !waiting.has(e.n)).slice(-25).reverse();
-  const d = sheet(`<h2>지난 일</h2>${xs.length ? xs.map((e) => `<p class="note">${e.to !== 'all' && view.mine.length > 1 ? `<b>${esc(view.name(e.to))}</b> ` : ''}${esc(e.text)}</p>`).join('') : '<p class="muted">아직 아무 일도 일어나지 않았습니다.</p>'}<button class="btn" id="close">닫기</button>`);
+  const xs = game.ev.filter((e) => (e.to === 'all' || (scn.roam ? view.heard.has(e.n) || e.to === `@${me}` : view.mine.includes(e.to))) && !waiting.has(e.n)).slice(-25).reverse();
+  const d = sheet(`<h2>지난 일</h2>${xs.length ? xs.map((e) => `<p class="note">${e.to !== 'all' && view.mine.length > 1 ? `<b>${esc(view.name(e.to))}</b> ` : ''}${esc(plain(e.text))}</p>`).join('') : '<p class="muted">아직 아무 일도 일어나지 않았습니다.</p>'}<button class="btn" id="close">닫기</button>`);
   $('#close', d).onclick = () => d.remove();
 }
 function menuSheet() {
   const gone = net.code ? Object.keys(game.seats).filter((u) => u !== me && !players[u]?.online) : [];
-  const d = sheet(`<h2>메뉴</h2>${net.code ? `<p>방 코드 <b>${esc(net.code)}</b></p><p class="muted">화면이 꺼지거나 창을 닫아도 같은 링크로 돌아오면 이어집니다.</p>` : '<p class="muted">진행 상황은 이 기기에 저장됩니다.</p>'}<p>물건을 눌러 살펴보고, 상단에 방 이름이 여러 개면 눌러서 이동합니다. 어두울 때는 손가락을 끌어 비춥니다.</p>${gone.map((u, i) => `<button class="btn alt" data-g="${i}">접속이 끊긴 ${esc(players[u]?.name || '참가자')} 님의 방 넘겨받기</button>`).join('')}<button class="btn alt" id="log">지난 일 다시 보기</button><button class="btn" id="close">게임으로 돌아가기</button><button class="btn alt" id="quit">첫 화면으로 나가기</button>`);
+  const d = sheet(`<h2>메뉴</h2>${net.code ? `<p>방 코드 <b>${esc(net.code)}</b></p><p class="muted">화면이 꺼지거나 창을 닫아도 같은 링크로 돌아오면 이어집니다.</p>` : '<p class="muted">진행 상황은 이 기기에 저장됩니다.</p>'}<p>${scn.roam ? '물건을 눌러 살펴보고, 위쪽의 장소 이름을 눌러 이동합니다. 주운 물건을 누르면 같은 장소에 있는 사람에게 건넬 수 있습니다.' : '물건을 눌러 살펴보고, 상단에 방 이름이 여러 개면 눌러서 이동합니다. 어두울 때는 손가락을 끌어 비춥니다.'}</p>${gone.map((u, i) => `<button class="btn alt" data-g="${i}">접속이 끊긴 ${esc(players[u]?.name || '참가자')} 님의 ${scn.roam ? '능력과 물건 이어받기' : '방 넘겨받기'}</button>`).join('')}<button class="btn alt" id="log">지난 일 다시 보기</button><button class="btn" id="close">게임으로 돌아가기</button><button class="btn alt" id="quit">첫 화면으로 나가기</button>`);
   $('#close', d).onclick = () => d.remove();
   $('#log', d).onclick = logSheet;
   d.querySelectorAll('[data-g]').forEach((b) => { b.onclick = () => { b.disabled = true; move(gone[b.dataset.g], true).catch(() => { b.disabled = false; }); }; });
@@ -388,6 +392,87 @@ function finish() {
   const r = { scn: game.scenarioId, code: net.code, rec: { names: names || '이름 없음', at: game.done, sec: t } };
   keep([...pending().filter((x) => !same(x, r)), r]);
   sendRecord(r).then(() => { $('.saved', d).textContent = '클리어 기록에 저장했습니다.'; }, (e) => { console.error(e); $('.saved', d).textContent = '기록을 저장하지 못했습니다. 이 폰에 보관했다가 다음에 다시 저장합니다.'; });
+}
+
+// ── 함께 돌아다니기(scn.roam) ───────────────
+const plain = (t) => t.replace(/\{@([^}]+)\}/g, (_, u) => players[u]?.name || '누군가');
+const isOn = (u) => u === me || !!players[u]?.online;
+const live = () => Object.keys(game.seats).filter(isOn);
+const crewAt = (p) => Object.keys(game.seats).sort().filter((u) => game.s.who[u].at === p);
+const hue = (u) => Object.keys(game.seats).sort().indexOf(u) % 6;
+const face = (u) => `<i class="h${hue(u)}${u === me ? ' me' : ''}${isOn(u) ? '' : ' off'}">${esc([...(players[u]?.name || '?')][0])}</i>`;
+const go = (p) => { if (p !== view.st) { audio.play('steps'); act(view.st, '@go', p); } };
+/** 내 위치가 바뀌었거나 누가 오갔을 때 */
+function arrive() {
+  const v = view, at = game.s.who[me].at, near = crewAt(at).filter((u) => u !== me && isOn(u));
+  if (v.st !== at) { v.st = at; v.mine = [at]; v.focus = null; v.near = near; paint('back'); if (near.length) say(`${near.map((u) => players[u].name).join(', ')} 님이 여기 있다.`); }
+  else { const came = v.near && near.filter((u) => !v.near.includes(u)); v.near = near; if (came?.length && !v.showing) say(`${came.map((u) => players[u].name).join(', ')} 님이 왔다.`); }
+  // 잠깐 끊긴 것과 구분하려고 조금 기다렸다가 알린다
+  for (const u of Object.keys(game.seats)) {
+    v.gone ||= {};
+    if (isOn(u)) { clearTimeout(v.gone[u]); delete v.gone[u]; }
+    else v.gone[u] ||= setTimeout(() => { if (view === v && game.seats[u] && !isOn(u)) say(`${players[u]?.name || '참가자'} 님의 연결이 끊겼다. 돌아오지 않으면 ‘지도’에서 능력과 물건을 이어받을 수 있다.`); }, 12000);
+  }
+}
+/** 새로 볼 것이 있는 곳: 할 일 목록이 내가 마지막으로 갔을 때와 달라진 장소 */
+const news = (p, todo) => !!todo[p] && todo[p] !== view.saw[p] && p !== view.st;
+/** 위쪽의 장소 줄. 누가 어디 있는지 늘 보이고, 누르면 바로 이동한다 */
+function strip() {
+  const v = view, el = $('.tabs'), s = game.s, todo = scn.roam.todo(s);
+  v.saw[v.st] = todo[v.st];
+  el.hidden = false; el.classList.add('roam');
+  const open = scn.roam.open(s), html = scn.roam.places.filter((p) => open.includes(p.id)).map((p) => `<button data-go="${p.id}" aria-pressed="${p.id === v.st}" class="${news(p.id, todo) ? 'new' : ''}${todo[p.id] ? '' : ' over'}"><b>${esc(p.name)}</b><span>${crewAt(p.id).map(face).join('')}</span></button>`).join('');
+  if (v.strip !== html) { v.strip = html; el.innerHTML = html; }
+  // 누르는 사이 줄이 새로 그려져도 놓치지 않게, 누르는 순간의 장소를 기억한다
+  const pick = (e) => e.target.closest('[data-go]')?.dataset.go;
+  el.onpointerdown = (e) => { v.aim = pick(e); };
+  el.onclick = (e) => { const p = v.aim || pick(e); v.aim = null; if (p) go(p); };
+  const m = $('.sheet.map'); if (m) drawMap(m);
+}
+function roamBag(v, c) {
+  // 여러 개면 단추 하나로 접는다. 장면 위쪽의 누를 곳을 가리지 않기 위해서다
+  const nm = (x) => esc(scn.roam.items[x].name);
+  const html = `${c.abs.length > 1 ? `<button class="gift" data-all>능력 ${c.abs.length}</button>` : c.abs.map((a) => `<button class="gift" data-ab="${a}">${esc(v.gift(a).name)}</button>`).join('')}${c.bag.length > 1 || (c.bag[0] && nm(c.bag[0]).length > 6) ? `<button data-all>물건 ${c.bag.length}</button>` : c.bag.map((x) => `<button data-it="${x}">${nm(x)}</button>`).join('')}`;
+  if (v.bag === html) return;
+  v.bag = html; const el = $('.bag'); el.classList.add('roam'); el.innerHTML = html;
+  el.querySelectorAll('[data-ab]').forEach((b) => { b.onclick = () => { audio.play('page'); say(v.gift(b.dataset.ab).about); }; });
+  el.querySelectorAll('[data-it]').forEach((b) => { b.onclick = () => itemSheet(b.dataset.it); });
+  el.querySelectorAll('[data-all]').forEach((b) => { b.onclick = bagSheet; });
+}
+function bagSheet() {
+  audio.play('page'); const c = cur();
+  const d = sheet(`<h2>내 능력</h2><ul class="people">${c.abs.map((a) => `<li>${esc(view.gift(a).about)}</li>`).join('')}</ul>${c.bag.length ? `<h2>가진 물건</h2>${c.bag.map((x) => `<button class="btn alt" data-it="${x}">${esc(scn.roam.items[x].name)}</button>`).join('')}` : ''}<button class="btn" id="close">닫기</button>`);
+  $('#close', d).onclick = () => d.remove();
+  d.querySelectorAll('[data-it]').forEach((b) => { b.onclick = () => itemSheet(b.dataset.it); });
+}
+function itemSheet(id) {
+  const it = scn.roam.items[id], near = crewAt(view.st).filter((u) => u !== me && isOn(u));
+  audio.play('page');
+  const d = sheet(`<h2>${esc(it.name)}</h2><p>${esc(it.about)}</p>${near.length ? near.map((u) => `<button class="btn" data-u="${u}">${esc(players[u].name)} 님에게 건네기</button>`).join('') : '<p class="muted">같은 장소에 있는 사람에게 건넬 수 있습니다. 지금은 여기 혼자입니다.</p>'}<button class="btn alt" id="close">닫기</button>`);
+  $('#close', d).onclick = () => d.remove();
+  d.querySelectorAll('[data-u]').forEach((b) => { b.onclick = () => { act(view.st, '@give', { item: id, to: b.dataset.u }); d.remove(); }; });
+}
+function drawMap(d) {
+  const s = game.s, open = scn.roam.open(s), todo = scn.roam.todo(s), v = view;
+  const html = `<h2>지도</h2><div class="park">${scn.roam.map(s)}${scn.roam.places.map((p) => (open.includes(p.id) ? `<button data-go="${p.id}" style="left:${p.x}%;top:${p.y}%" aria-pressed="${p.id === v.st}" class="${news(p.id, todo) ? 'new' : ''}${todo[p.id] ? '' : ' over'}"><b>${esc(p.name)}</b><span>${crewAt(p.id).map(face).join('')}</span></button>` : `<em style="left:${p.x}%;top:${p.y}%">불이 꺼져 있다</em>`)).join('')}</div>
+    <p class="muted key"><i class="dot"></i> 새로 볼 것이 있는 곳 &nbsp; <b>✓</b> 지금은 할 일이 없는 곳</p>
+    <h2>지금 할 일</h2><ul class="goals">${scn.topics(s, cur()).map((t) => `<li class="${t.done ? 'ok' : ''}">${t.done ? '✓ ' : ''}${esc(t.title)}</li>`).join('')}</ul>
+    <h2>함께 온 사람</h2><ul class="people">${Object.keys(game.seats).sort().map((u) => `<li>${face(u)} <b>${esc(players[u]?.name || '참가자')}</b> <small>${esc(v.name(s.who[u].at))} · ${game.seats[u].map((a) => esc(v.gift(a).name)).join(', ')}${isOn(u) ? '' : ' · 연결 끊김'}</small>${isOn(u) ? '' : `<button class="btn alt" data-g="${u}">능력과 물건 이어받기</button>`}</li>`).join('')}</ul><button class="btn" id="close">닫기</button>`;
+  if (v.map === html && d.firstChild) return;
+  v.map = html; d.innerHTML = html;
+  $('#close', d).onclick = () => d.remove();
+  d.querySelectorAll('[data-go]').forEach((b) => { b.onclick = () => { go(b.dataset.go); d.remove(); }; });
+  d.querySelectorAll('[data-g]').forEach((b) => { b.onclick = () => { b.disabled = true; move(b.dataset.g, true).catch(() => { b.disabled = false; }); }; });
+}
+function mapSheet() { view.map = ''; drawMap(sheet('', 'map')); }
+function topicSheet() {
+  const draw = () => {
+    const all = scn.topics(game.s, cur()).filter((t) => !t.done);
+    const d = sheet(`<h2>힌트 <span class="muted">${scn.stage(game.s)} / ${scn.stages}단계</span></h2><p class="muted">열려 있는 일마다 힌트가 따로 있습니다. 뒤로 갈수록 답에 가까워지고, 열면 모두에게 공개됩니다.</p>${all.map((t) => { const have = game.hint[t.key] || 0; return `<section class="topic"><b>${esc(t.title)}</b>${have ? `<ol>${t.hints.slice(0, have).map((h) => `<li>${esc(h)}</li>`).join('')}</ol>` : ''}${have < t.hints.length ? `<button class="btn alt" data-h="${t.key}" data-n="${have}">힌트 열기 (${have + 1}/${t.hints.length})</button>` : ''}</section>`; }).join('')}<button class="btn" id="close">닫기</button>`);
+    $('#close', d).onclick = () => d.remove();
+    d.querySelectorAll('[data-h]').forEach((m) => { m.onclick = async () => { m.disabled = true; try { await net.transact((g) => apply(g, scn, { type: '@hint', data: { topic: m.dataset.h, have: +m.dataset.n }, uid: me, live: live() }, net.now())); } catch (e) { console.error(e); } if (d.isConnected) { const y = d.scrollTop; draw(); $('.sheet').scrollTop = y; } }; });
+  };
+  draw();
 }
 
 addEventListener('visibilitychange', () => { if (!document.hidden && view) navigator.wakeLock?.request('screen').catch(() => {}); });

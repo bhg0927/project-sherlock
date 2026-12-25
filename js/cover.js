@@ -107,6 +107,26 @@ const COVER = {
     o += rect(90, 146, 92, 12, { fill: '#8a2f2c', w: 3 }) + path('M92 158L82 182H190L180 158Z', { fill: '#2b2124', w: 3 }) + fine('M104 160l-5 20M120 160l-3 20M136 160v20M152 160l3 20M168 160l5 20', 1, 2.4) + lite('M94 149H178', '#ffc9b0', 0.6);
     return o + path('M96 184L60 206M176 184L212 206', { w: 5, stroke: '#8d95a8' }) + path('M70 190H200M50 200H220', { w: 5, stroke: '#4a3426' });
   },
+  funpark() {
+    let o = `<rect width="200" height="200" fill="#182238"/>` + glow('fp', 116, 84, 110, '#c98a5a', 0.38) + dots([[18, 20, 1.2], [44, 52], [30, 92], [184, 22, 1.2], [172, 60], [10, 62]], '#e6e4d0', 'glint');
+    o += path('M0 140Q44 112 92 132Q150 108 204 132V206H0Z', fill('#141a2a'));
+    // 불이 켜진 관람차
+    const X = 122, Y = 74, R = 56, C = ['#a8453c', '#4f7f86', '#c98a3f', '#6d5a86'];
+    o += path(`M${X - 34} 164L${X - 4} ${Y}H${X + 4}L${X + 34} 164H${X + 24}L${X} ${Y + 26}L${X - 24} 164Z`, { fill: '#4a526a', w: 2.6 }) + ell(X, Y, R, R, { w: 6 }) + ell(X, Y, R, R, { w: 3, stroke: '#7b86a8' }) + ell(X, Y, R - 12, R - 12, { w: 1.6, stroke: '#59627c' });
+    for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4 + 0.2, x = X + Math.cos(a) * R, y = Y + Math.sin(a) * R; o += line([[X, Y], [x, y]], { w: 1.8, stroke: '#7b86a8' }) + path(`M${x - 9} ${y}H${x + 9}L${x + 7} ${y + 13}H${x - 7}Z`, { fill: C[i % 4], w: 2 }) + path(`M${x - 10} ${y}Q${x} ${y - 10} ${x + 10} ${y}Z`, { fill: '#d8c48e', w: 2 }); }
+    for (let i = 0; i < 16; i++) { const a = (i * Math.PI) / 8 + 0.4, x = (X + Math.cos(a) * (R - 6)).toFixed(1), y = (Y + Math.sin(a) * (R - 6)).toFixed(1); o += `<g class="lit l${i % 4}"><circle cx="${x}" cy="${y}" r="6" fill="#ffd98a" opacity=".3"/><circle cx="${x}" cy="${y}" r="2.200" fill="#fff3cf"/></g>`; }
+    o += ell(X, Y, 8, 8, { fill: '#6b5733', w: 2.2 });
+    // 앞쪽의 천막
+    for (let i = 0; i < 6; i++) o += path(`M50 92Q${(50 + 2 + i * 16) / 2 + 2} 118 ${2 + i * 16} 140H${18 + i * 16}Q${(50 + 18 + i * 16) / 2 + 2} 118 50 92Z`, { fill: i % 2 ? '#d5c6a2' : '#9d423a', w: 2 });
+    o += rect(8, 150, 84, 40, { fill: '#2a2438', w: 2.4 }) + rect(30, 152, 40, 38, { fill: '#ffcf7a', w: 2, opacity: 0.85 }) + fine('M50 152v38', 0.7, 1.6);
+    for (let i = 0; i < 6; i++) o += path(`M${2 + i * 16} 140H${18 + i * 16}V150Q${10 + i * 16} 160 ${2 + i * 16} 150Z`, { fill: i % 2 ? '#39455f' : '#c79a48', w: 1.8 });
+    o += line([[50, 92], [50, 78]], { w: 2.4 }) + `<g class="swing" style="transform-origin:50px 78px">${path('M50 76L70 81L50 87Z', { fill: '#a8453c', w: 1.8 })}</g>`;
+    o += path('M-6 184Q100 174 206 184V206H-6Z', { fill: '#2c2c3a', w: 2.6 });
+    // 늘어진 전구 줄
+    o += path('M-4 26Q34 58 74 28', { w: 1.8 });
+    [[8, 34], [22, 41], [36, 43], [50, 40], [64, 34]].forEach(([x, y], i) => { o += `<g class="lit l${i % 4}"><circle cx="${x}" cy="${y}" r="7" fill="#ffd98a" opacity=".3"/><circle cx="${x}" cy="${y}" r="3" fill="#fff3cf" stroke="#17110f" stroke-width="1"/></g>`; });
+    return o;
+  },
 };
 COVER['test-mansion'] = COVER.mansion;
 let n = 0;
