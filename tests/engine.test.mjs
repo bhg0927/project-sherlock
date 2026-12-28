@@ -68,6 +68,8 @@ test('늦게 온 사람은 같은 방을 함께 쓰고, 끊긴 자리는 통째�
   assert.deepEqual(claim(g, 'c', 'b', false).seats, { a: ['A'], b: ['B'], c: ['C'] });
   assert.deepEqual(claim(g, 'a', 'b', true).seats, { a: ['A', 'B', 'C'] });
   assert.equal(claim(g, 'a', 'x', true), null);
+  // 같은 화면을 함께 보는 시나리오는 늦게 온 사람도 전부 받고, 있던 사람은 잃지 않는다
+  assert.deepEqual(claim(g, 'c', 'b', false, { together: true }).seats, { a: ['A'], b: ['B', 'C'], c: ['B', 'C'] });
 });
 
 test('함께 돌아다니기: 이동, 건네기, 동시에 집기, 이어받기, 늦게 온 사람', () => {
@@ -92,7 +94,7 @@ test('함께 돌아다니기: 이동, 건네기, 동시에 집기, 이어받기,
 test('으스스한 연출 설정: 어두운 시나리오에만 있고, 갑자기 놀라는 장면은 없다', async () => {
   for (const m of scenarios) {
     const scn = await get(m), h = scn.haunt;
-    if (m.mood === 'bright' || m.hidden) { assert.equal(h, undefined, m.id); continue; }
+    if (['bright', 'caper'].includes(m.mood) || m.hidden) { assert.equal(h, undefined, m.id); continue; }
     assert.ok([1, 2, 3].includes(h.level) && h.peak && h.lines['*'].length && h.still.length, m.id);
     const ids = (scn.roam?.places || scn.stations).map((x) => x.id);
     for (const k of [...Object.keys(h.odd), ...Object.keys(h.lines).filter((x) => x !== '*')]) assert.ok(ids.includes(k), `${m.id}: 없는 방`);

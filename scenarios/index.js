@@ -15,6 +15,8 @@ export const scenarios = [
     blurb: '종점 없는 밤 기차. 역을 지날 때마다 승객이 한 명씩 사라진다.' },
   { id: 'funpark', level: 4, packed: true, title: '폐관한 유원지', mood: 'park', minutes: '20~30분', players: [2, 6], solo: false,
     blurb: '오래전에 문 닫은 유원지에 밤마다 불이 켜진다. 모두 함께 돌아다닌다.' },
+  { id: 'heist', level: 4, packed: true, share: true, title: '괴도의 금고', mood: 'caper', minutes: '20~40분', players: [1, 6], solo: true,
+    blurb: '은퇴한 괴도가 후계자를 찾는다. 하룻밤 안에 금고 다섯 개를 열어라.' },
   { id: 'test-mansion', level: 2, title: '멈춘 저택', mood: 'dark', hidden: true, minutes: '10~15분', players: [1, 6], solo: true,
     blurb: '시계가 멈춘 밤, 네 개의 방에 한 명씩 갇혔다.' },
 ];

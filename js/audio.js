@@ -161,6 +161,26 @@ export function ambience(mood) {
         next += beat; k++;
       }
     }, 500);
+  } else if (mood === 'caper') {
+    // 살금살금 걷는 베이스와 브러시 드럼, 가끔 끼어드는 비브라폰
+    f.type = 'bandpass'; f.frequency.value = 700; ng.gain.value = 0.005;
+    const hz = (m) => 440 * 2 ** ((m - 69) / 12), beat = 0.46;
+    const pluck = (to, t, m, p, d, type) => { const o = ac.createOscillator(), v = ac.createGain(); o.type = type; o.frequency.value = hz(m); v.gain.setValueAtTime(0.0001, t); v.gain.linearRampToValueAtTime(p, t + 0.012); v.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(v).connect(to); o.start(t); o.stop(t + d + 0.05); };
+    const brush = (t, p, d) => { const s = noise(), b = ac.createBiquadFilter(), v = ac.createGain(); b.type = 'highpass'; b.frequency.value = 5200; v.gain.setValueAtTime(0.0001, t); v.gain.linearRampToValueAtTime(p, t + 0.01); v.gain.exponentialRampToValueAtTime(0.0001, t + d); s.connect(b).connect(v).connect(out); s.start(t, Math.random()); s.stop(t + d + 0.05); };
+    const bass = [[45, 48, 52, 51], [50, 48, 47, 44], [45, 52, 50, 48], [47, 40, 44, 47]], vibes = [[0, 72, 0, 71], [69, 0, 0, 0], [0, 76, 75, 72], [0, 0, 68, 0]];
+    let next = T() + 0.8, k = 0;
+    timer = setInterval(() => {
+      if (next < T()) next = T() + 0.1;
+      while (next < T() + 1.6) {
+        const bar = Math.floor(k / 4) % 4, q = k % 4, m = vibes[bar][q], swing = beat * 0.66;
+        pluck(out, next, bass[bar][q], 0.07, 0.42, 'triangle'); pluck(out, next, bass[bar][q] + 12, 0.028, 0.3, 'sine');
+        if (q % 2) brush(next, 0.016, 0.09);
+        brush(next + swing, 0.007, 0.05);
+        if (m && Math.floor(k / 16) % 3 !== 2) { pluck(out, next + swing, m, 0.026, 1.1, 'sine'); pluck(deep, next + swing, m + 7, 0.02, 0.9, 'sine'); }
+        if (q === 2) pluck(deep, next, bass[bar][0] + 24, 0.02, 0.25, 'triangle');
+        next += beat; k++;
+      }
+    }, 500);
   } else if (mood === 'mystic') {
     // 낮게 깔린 화음 위로 종소리가 두세 음씩 흩어진다
     f.type = 'lowpass'; f.frequency.value = 520; ng.gain.value = 0.03; lfo(f.frequency, 0.06, 220);
@@ -205,7 +225,7 @@ export function ambience(mood) {
     const scale = [220, 233, 330, 349, 415];
     timer = setInterval(() => { if (Math.random() < 0.3) note(scale[Math.floor(Math.random() * 5)], true); }, 5200);
   }
-  if (mood !== 'bright' && mood !== 'train') for (const f of [41.2, 58.3, 87.1, 123.9]) { const o = ac.createOscillator(), v = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = f; v.gain.value = 0.014; const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 240; o.connect(lp).connect(v).connect(deep); lfo(o.frequency, 0.06 + f / 900, f * 0.012); o.start(); nodes.push(o); }
+  if (mood !== 'bright' && mood !== 'train' && mood !== 'caper') for (const f of [41.2, 58.3, 87.1, 123.9]) { const o = ac.createOscillator(), v = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = f; v.gain.value = 0.014; const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 240; o.connect(lp).connect(v).connect(deep); lfo(o.frequency, 0.06 + f / 900, f * 0.012); o.start(); nodes.push(o); }
   amb = { mood, out, nodes, timer, deep };
 }
 /** 가까운 곳에서 낮게 우는 소리. 두 음이 아주 조금 어긋나 천천히 맥놀이한다 */

@@ -22,7 +22,7 @@ const online = () => Object.entries(players).filter(([, p]) => p.online && p.nam
 const dev = new URLSearchParams(location.search).has('dev'); // 점검용: 숨긴 시나리오도 보인다
 const shown = list.filter((s) => dev || !s.hidden);
 const headcount = ([a, b]) => (a === b ? `<b class="only">${a}인용</b>` : `${a}~${b}명`);
-const MOOD = { bright: '밝은 분위기', mystic: '신비로운 분위기', train: '쓸쓸한 분위기', park: '쓸쓸하고 서늘한 분위기' };
+const MOOD = { bright: '밝은 분위기', mystic: '신비로운 분위기', train: '쓸쓸한 분위기', park: '쓸쓸하고 서늘한 분위기', caper: '경쾌한 분위기' };
 const room = () => cleanCode(new URLSearchParams(location.search).get('r'));
 
 async function home(msg = '') {
@@ -49,7 +49,8 @@ async function home(msg = '') {
   const about = () => {
     const el = $('.about'), s = list.find((x) => x.id === pick);
     if (!el) return;
-    el.innerHTML = `<h2>${esc(s.title)}</h2><p>${esc(s.blurb)}</p><p class="muted">${MOOD[s.mood] || '음산한 분위기'}${s.solo ? ' · 혼자 체험 가능' : ''}</p>`;
+    el.innerHTML = `<h2>${esc(s.title)}</h2><p>${esc(s.blurb)}</p><p class="muted">${MOOD[s.mood] || '음산한 분위기'}${s.share ? ' · 혼자서도, 여럿이 같은 화면을 보면서도' : s.solo ? ' · 혼자 체험 가능' : ''}</p>`;
+    $('#solo').textContent = s.share ? '혼자 하기' : '혼자 체험하기';
     $('#solo').hidden = !s.solo;
   };
   app.querySelectorAll('[data-s]').forEach((b) => b.addEventListener('click', () => { pick = b.dataset.s; app.querySelectorAll('[data-s]').forEach((x) => x.setAttribute('aria-pressed', x === b)); about(); }));
@@ -162,7 +163,7 @@ function takeover() {
   // 정원이 찬 시나리오에서는 끊긴 자리만 이어받을 수 있다
   const full = Object.keys(game.seats).length >= limit();
   const seats = Object.entries(game.seats).map(([u, ids]) => ({ u, ids, whole: !players[u]?.online })).filter((x) => x.whole || !full);
-  app.innerHTML = `<main class="menu"><h1>이미 시작한 방입니다</h1><p>${!full ? '끊긴 자리를 이어받거나, 진행 중인 사람과 ' + (scn.roam ? '능력을 나눠 쓸 수 있습니다.' : '방을 나눠 쓸 수 있습니다.') : seats.length ? '접속이 끊긴 자리를 이어받을 수 있습니다.' : `${limit()}명이 모두 자리에 있어 들어갈 수 없습니다.`}</p><p class="err" role="alert"></p>${seats.map((x, i) => `<button class="card" data-i="${i}" ><b>${esc(players[x.u]?.name || '빈자리')}</b><small>${esc(rooms(x.ids))} · ${x.whole ? '눌러서 이어받기' : x.ids.length > 1 ? scn.roam ? '눌러서 능력 하나 나눠 받기' : '눌러서 방 하나 나눠 받기' : scn.roam ? '눌러서 같은 능력으로 함께하기' : '눌러서 같은 방에 함께 들어가기'}</small></button>`).join('')}<button class="btn alt" id="quit">나가기</button></main>`;
+  app.innerHTML = `<main class="menu"><h1>이미 시작한 방입니다</h1><p>${!full ? '끊긴 자리를 이어받거나, 진행 중인 사람과 ' + (scn.together ? '함께할 수 있습니다.' : scn.roam ? '능력을 나눠 쓸 수 있습니다.' : '방을 나눠 쓸 수 있습니다.') : seats.length ? '접속이 끊긴 자리를 이어받을 수 있습니다.' : `${limit()}명이 모두 자리에 있어 들어갈 수 없습니다.`}</p><p class="err" role="alert"></p>${seats.map((x, i) => `<button class="card" data-i="${i}" ><b>${esc(players[x.u]?.name || '빈자리')}</b><small>${esc(rooms(x.ids))} · ${x.whole ? '눌러서 이어받기' : scn.together ? '눌러서 함께하기' : x.ids.length > 1 ? scn.roam ? '눌러서 능력 하나 나눠 받기' : '눌러서 방 하나 나눠 받기' : scn.roam ? '눌러서 같은 능력으로 함께하기' : '눌러서 같은 방에 함께 들어가기'}</small></button>`).join('')}<button class="btn alt" id="quit">나가기</button></main>`;
   $('#quit').onclick = () => leave();
   app.querySelectorAll('[data-i]').forEach((b) => { const x = seats[b.dataset.i]; b.onclick = () => move(x.u, x.whole).catch((e) => { $('.err').textContent = e.message; }); });
 }
@@ -383,7 +384,7 @@ function logSheet() {
   $('#close', d).onclick = () => d.remove();
 }
 function menuSheet() {
-  const gone = net.code ? Object.keys(game.seats).filter((u) => u !== me && !players[u]?.online) : [];
+  const gone = net.code && !scn.together ? Object.keys(game.seats).filter((u) => u !== me && !players[u]?.online) : [];
   const d = sheet(`<h2>메뉴</h2>${net.code ? `<p>방 코드 <b>${esc(net.code)}</b></p><p class="muted">화면이 꺼지거나 창을 닫아도 같은 링크로 돌아오면 이어집니다.</p>` : '<p class="muted">진행 상황은 이 기기에 저장됩니다.</p>'}<p>${scn.roam ? '물건을 눌러 살펴보고, 위쪽의 장소 이름을 눌러 이동합니다. 주운 물건을 누르면 같은 장소에 있는 사람에게 건넬 수 있습니다.' : '물건을 눌러 살펴보고, 상단에 방 이름이 여러 개면 눌러서 이동합니다. 어두울 때는 손가락을 끌어 비춥니다.'}</p>${gone.map((u, i) => `<button class="btn alt" data-g="${i}">접속이 끊긴 ${esc(players[u]?.name || '참가자')} 님의 ${scn.roam ? '능력과 물건 이어받기' : '방 넘겨받기'}</button>`).join('')}<button class="btn alt" id="log">지난 일 다시 보기</button><button class="btn" id="close">게임으로 돌아가기</button><button class="btn alt" id="quit">첫 화면으로 나가기</button>`);
   $('#close', d).onclick = () => d.remove();
   $('#log', d).onclick = logSheet;

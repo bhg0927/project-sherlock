@@ -88,9 +88,10 @@ function roamAct(g, scn, a, { now, emit }) {
 export function claim(game, me, from, whole, scn) {
   const theirs = game?.seats?.[from];
   if (!theirs || from === me) return null;
-  const share = !whole && theirs.length < 2;
+  // 모두가 같은 자리 전부를 함께 보는 시나리오(scn.together)는 나누지 않고 똑같이 준다
+  const share = !whole && (theirs.length < 2 || scn?.together);
   const g = structuredClone(game);
-  const take = whole ? theirs : [theirs[theirs.length - 1]];
+  const take = whole || scn?.together ? theirs : [theirs[theirs.length - 1]];
   const rest = share ? theirs : theirs.filter((s) => !take.includes(s));
   g.seats[me] = [...new Set([...(g.seats[me] || []), ...take])];
   if (rest.length) g.seats[from] = rest; else delete g.seats[from];
