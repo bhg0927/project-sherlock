@@ -22,7 +22,7 @@ const online = () => Object.entries(players).filter(([, p]) => p.online && p.nam
 const dev = new URLSearchParams(location.search).has('dev'); // 점검용: 숨긴 시나리오도 보인다
 const shown = list.filter((s) => dev || !s.hidden);
 const headcount = ([a, b]) => (a === b ? `<b class="only">${a}인용</b>` : `${a}~${b}명`);
-const MOOD = { bright: '밝은 분위기', mystic: '신비로운 분위기', train: '쓸쓸한 분위기', park: '쓸쓸하고 서늘한 분위기', caper: '경쾌한 분위기', masque: '화려하고 긴장된 분위기' };
+const MOOD = { bright: '밝은 분위기', mystic: '신비로운 분위기', train: '쓸쓸한 분위기', park: '쓸쓸하고 서늘한 분위기', caper: '경쾌한 분위기', masque: '화려하고 긴장된 분위기', orbit: '고요하고 서늘한 분위기' };
 const room = () => cleanCode(new URLSearchParams(location.search).get('r'));
 
 async function home(msg = '') {

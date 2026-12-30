@@ -131,6 +131,7 @@ const COVER = {
 // 괴도의 금고만 3D 로 그린 그림을 쓴다
 COVER.heist = () => '<image href="covers/heist.webp" width="200" height="200"/>';
 COVER.club = () => '<image href="covers/club.webp" width="200" height="200"/>';
+COVER.orbit = () => '<image href="covers/orbit.webp" width="200" height="200"/>';
 COVER['test-mansion'] = COVER.mansion;
 let n = 0;
 /** 표지 그림. 같은 표지를 여러 번 그려도 빛 번짐의 이름이 겹치지 않게 한다 */

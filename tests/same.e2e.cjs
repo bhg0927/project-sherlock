@@ -33,7 +33,7 @@ const BASE = 'http://localhost:8080/', NS = 'ns=demo-sherlock-default-rtdb', ID 
       if (how.door && !(await p.locator(`.scene [data-t="${how.taps[0]}"]`).count())) { if (await p.locator('.backbtn:visible').count()) await p.click('.backbtn'); await tap(p, how.door); await p.waitForTimeout(60); if (how.pre && await p.locator(`.scene [data-t="${how.pre}"]`).count()) { await shot(p, `s${stage}-${k}p`); await tap(p, how.pre); } await shot(p, `s${stage}-${k}`); }
       const seq = g.seq; for (const t of how.taps) await tap(p, t);
       g = await until((x) => x.seq > seq || x.done, `${type} ${k}`);
-      if (type !== 'bar' && type !== 'go') await shot(p, `s${stage}-${k}b`);
+      if (!['bar', 'go', 'fly', 'step', 'log'].includes(type)) await shot(p, `s${stage}-${k}b`);
     }
     return g;
   };

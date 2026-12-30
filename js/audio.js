@@ -198,6 +198,23 @@ export function ambience(mood) {
         next += beat; k++;
       }
     }, 500);
+  } else if (mood === 'orbit') {
+    // 정거장의 낮은 울림, 길게 번지는 화음, 멀리서 되풀이되는 신호음. deep 층은 dread 만큼 커진다
+    f.type = 'lowpass'; f.frequency.value = 300; ng.gain.value = 0.06; lfo(f.frequency, 0.04, 90);
+    lfo(osc(98, 0.022, 'sine').gain, 0.06, 0.01); lfo(osc(147, 0.013, 'sine').gain, 0.043, 0.008);
+    const hz = (m) => 440 * 2 ** ((m - 69) / 12);
+    const swell = (to, t, m, p, d, type) => { const o = ac.createOscillator(), v = ac.createGain(); o.type = type; o.frequency.value = hz(m); v.gain.setValueAtTime(0.0001, t); v.gain.linearRampToValueAtTime(p, t + d * 0.4); v.gain.linearRampToValueAtTime(0.0001, t + d); o.connect(v).connect(to); o.start(t); o.stop(t + d + 0.05); };
+    const chords = [[50, 57, 64], [48, 55, 62], [46, 57, 62], [45, 52, 60]];
+    let next = T() + 0.6, k = 0;
+    timer = setInterval(() => {
+      if (next < T()) next = T() + 0.1;
+      while (next < T() + 1.6) {
+        for (const m of chords[k % 4]) swell(out, next, m, 0.016, 9, 'triangle');
+        [0, 0.7, 1.4].forEach((d, i) => bell(next + 2 + d, hz([86, 81, 88][(k + i) % 3]), 0.016 / (i + 1), 1.8));
+        swell(deep, next + 3, chords[k % 4][0] - 12 + (k % 2), 0.05, 5, 'triangle');
+        next += 7; k++;
+      }
+    }, 500);
   } else if (mood === 'mystic') {
     // 낮게 깔린 화음 위로 종소리가 두세 음씩 흩어진다
     f.type = 'lowpass'; f.frequency.value = 520; ng.gain.value = 0.03; lfo(f.frequency, 0.06, 220);

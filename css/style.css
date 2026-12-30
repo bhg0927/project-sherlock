@@ -199,3 +199,6 @@ i.me{box-shadow:0 0 0 2px #fff6dc}i.off{opacity:.4;text-decoration:line-through}
 .heist .btn{border-radius:7px;border-width:1px;background:linear-gradient(#f0d28a,#c4933c 14%,#8d6326);box-shadow:0 4px 12px #0008}.heist .btn.alt{background:linear-gradient(#50565a,#2d3235 14%,#1a1d1f)}
 .heist .story{background:radial-gradient(circle at 50% 30%,#1c2626,#070909 75%)}.heist .story svg{border:0;border-radius:10px;box-shadow:0 12px 34px #000c}
 .heist .story.dawn{background:linear-gradient(#1b2436,#6d4c46 65%,#c98f5c)}
+.orbit .scene{font-family:inherit}.orbit .event{background:linear-gradient(#0d1b21f5,#050b0ef5);border-color:#5fb4c6;box-shadow:0 14px 40px #000b,inset 0 1px 0 #bff3ff40}
+.orbit .btn{background:linear-gradient(#ffd3a8,#e07a30 14%,#a94c1c)}.orbit .btn.alt{background:linear-gradient(#50606a,#26343b 14%,#141d21)}
+.orbit .story{background:radial-gradient(circle at 50% 30%,#14242e,#04070a 75%)}.orbit .story.dawn{background:linear-gradient(#0a1420,#3b5168 60%,#e0a070)}
