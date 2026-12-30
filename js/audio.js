@@ -181,6 +181,23 @@ export function ambience(mood) {
         next += beat; k++;
       }
     }, 500);
+  } else if (mood === 'masque') {
+    // 느린 단조 왈츠. 낮은 현과 뜯는 화음 위로 하프시코드가 드문드문 얹힌다. deep 층은 dread 만큼 커진다
+    f.type = 'lowpass'; f.frequency.value = 460; ng.gain.value = 0.022; lfo(f.frequency, 0.05, 140);
+    const hz = (m) => 440 * 2 ** ((m - 69) / 12), beat = 0.56;
+    const pluck = (to, t, m, p, d, type) => { const o = ac.createOscillator(), v = ac.createGain(); o.type = type; o.frequency.value = hz(m); v.gain.setValueAtTime(0.0001, t); v.gain.linearRampToValueAtTime(p, t + 0.01); v.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(v).connect(to); o.start(t); o.stop(t + d + 0.05); };
+    const bars = [[38, 65, 69], [38, 65, 69], [43, 62, 70], [38, 65, 69], [46, 65, 70], [43, 62, 67], [45, 61, 67], [38, 62, 65]], air = [[74, 0, 77], [81, 0, 0], [79, 77, 74], [0, 0, 0], [77, 0, 74], [70, 0, 74], [73, 76, 73], [74, 0, 0]];
+    let next = T() + 0.8, k = 0;
+    timer = setInterval(() => {
+      if (next < T()) next = T() + 0.1;
+      while (next < T() + 1.6) {
+        const b = Math.floor(k / 3) % 8, q = k % 3, m = air[b][q];
+        if (!q) { pluck(out, next, bars[b][0] + 12, 0.055, 1.3, 'triangle'); pluck(deep, next, bars[b][0], 0.05, 1.5, 'triangle'); }
+        else for (const n of bars[b].slice(1)) pluck(out, next, n, 0.014, 0.34, 'triangle');
+        if (m && Math.floor(k / 24) % 2) { pluck(out, next, m, 0.02, 0.9, 'triangle'); pluck(out, next, m + 12, 0.007, 0.5, 'sawtooth'); }
+        next += beat; k++;
+      }
+    }, 500);
   } else if (mood === 'mystic') {
     // 낮게 깔린 화음 위로 종소리가 두세 음씩 흩어진다
     f.type = 'lowpass'; f.frequency.value = 520; ng.gain.value = 0.03; lfo(f.frequency, 0.06, 220);

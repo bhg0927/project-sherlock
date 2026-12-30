@@ -17,6 +17,8 @@ export const scenarios = [
     blurb: '오래전에 문 닫은 유원지에 밤마다 불이 켜진다. 모두 함께 돌아다닌다.' },
   { id: 'heist', level: 4, packed: true, share: true, title: '괴도의 금고', mood: 'caper', minutes: '20~40분', players: [1, 6], solo: true,
     blurb: '은퇴한 괴도가 후계자를 찾는다. 하룻밤 안에 금고 다섯 개를 열어라.' },
+  { id: 'club', level: 5, packed: true, share: true, title: '가면 클럽', mood: 'masque', minutes: '30~50분', players: [1, 6], solo: true,
+    blurb: '검은 초대장을 받고 들어간 비밀 클럽. 가면 쓴 회원들을 이겨야 나갈 수 있다.' },
   { id: 'test-mansion', level: 2, title: '멈춘 저택', mood: 'dark', hidden: true, minutes: '10~15분', players: [1, 6], solo: true,
     blurb: '시계가 멈춘 밤, 네 개의 방에 한 명씩 갇혔다.' },
 ];

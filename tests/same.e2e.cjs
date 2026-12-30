@@ -1,12 +1,12 @@
 // 모두가 같은 화면을 보는 시나리오(together) 점검: 혼자 끝까지, 여럿이 번갈아 끝까지, 늦게 온 사람, 재접속.
 // 준비는 multi.e2e.cjs 와 같다(혼자 점검은 정적 서버만 있으면 된다). 내용은 출력하지 않는다. SHOTS=폴더 를 주면 화면을 저장한다.
-// 사용법: node tests/same.e2e.cjs solo | multi
+// 사용법: node tests/same.e2e.cjs solo | multi [시나리오 id]
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const { readFileSync, writeFileSync, mkdtempSync } = require('node:fs');
 const { join } = require('node:path');
 const { tmpdir } = require('node:os');
-const BASE = 'http://localhost:8080/', NS = 'ns=demo-sherlock-default-rtdb', ID = 'heist', out = process.env.SHOTS;
+const BASE = 'http://localhost:8080/', NS = 'ns=demo-sherlock-default-rtdb', ID = process.argv[3] || 'heist', out = process.env.SHOTS;
 (async () => {
   const { kit, unpack } = await import('../js/loader.js');
   const dir = mkdtempSync(join(tmpdir(), 'same-')); writeFileSync(join(dir, 's.mjs'), unpack(readFileSync(join(__dirname, `../scenarios/packed/${ID}.txt`), 'utf8')));
